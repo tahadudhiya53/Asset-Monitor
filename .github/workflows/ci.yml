@@ -84,8 +84,10 @@ jobs:
           php-version: '8.2'
           extensions: intl, zip, gd, pdo_mysql, pdo_pgsql
           coverage: none
+      # --no-scripts: the starter project would otherwise run Craft's interactive installer at once;
+      # Craft is installed below, with the database settings from the environment.
       - name: Create a Craft 5 project
-        run: composer create-project craftcms/craft craft --no-interaction --no-progress
+        run: composer create-project craftcms/craft craft --no-interaction --no-progress --no-scripts
       - uses: actions/checkout@v4
         with:
           path: craft/plugins/Asset-Monitor
