@@ -1,0 +1,73 @@
+{
+    "name": "tahadudhiya53/craft-asset-monitor",
+    "description": "Understand, protect and clean up Craft CMS assets: find potentially unused, duplicate, oversized, missing and unindexed files, see where storage goes, and reclaim it safely through a recoverable recycle bin.",
+    "type": "craft-plugin",
+    "version": "5.0.0",
+    "license": "MIT",
+    "keywords": [
+        "craft",
+        "craftcms",
+        "craft-plugin",
+        "assets",
+        "unused-assets",
+        "duplicates",
+        "storage",
+        "cleanup"
+    ],
+    "authors": [
+        {
+            "name": "Taha Dudhiya"
+        }
+    ],
+    "homepage": "https://github.com/tahadudhiya53/Asset-Monitor",
+    "support": {
+        "issues": "https://github.com/tahadudhiya53/Asset-Monitor/issues",
+        "source": "https://github.com/tahadudhiya53/Asset-Monitor",
+        "docs": "https://github.com/tahadudhiya53/Asset-Monitor/blob/main/README.md"
+    },
+    "require": {
+        "php": ">=8.2.0",
+        "craftcms/cms": "^5.9.0"
+    },
+    "require-dev": {
+        "craftcms/ecs": "dev-main",
+        "craftcms/phpstan": "dev-main",
+        "phpstan/phpstan": "^2.2",
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Tahadudhiya\\AssetMonitor\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tahadudhiya\\AssetMonitor\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "class": "Tahadudhiya\\AssetMonitor\\AssetMonitor",
+        "handle": "asset-monitor",
+        "name": "Asset Monitor",
+        "developer": "Taha Dudhiya",
+        "documentationUrl": "https://github.com/tahadudhiya53/Asset-Monitor/blob/main/README.md",
+        "changelogUrl": "https://raw.githubusercontent.com/tahadudhiya53/Asset-Monitor/main/CHANGELOG.md"
+    },
+    "scripts": {
+        "check-cs": "@php -d error_reporting=6143 vendor/bin/ecs check --ansi",
+        "fix-cs": "@php -d error_reporting=6143 vendor/bin/ecs check --ansi --fix",
+        "phpstan": "@php vendor/bin/phpstan analyse --no-progress --memory-limit=1G",
+        "test": "phpunit",
+        "test-integration": "@php vendor/bin/phpunit -c phpunit.integration.xml.dist"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.2.0"
+        },
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true,
+            "craftcms/plugin-installer": true
+        }
+    }
+}

@@ -1,0 +1,102 @@
+{% extends '_layouts/cp' %}
+
+{% set title = 'Asset Issues'|t('asset-monitor') %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'issues' %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+{% do view.registerTranslations('asset-monitor', ['{count, number} selected']) %}
+
+{% set tabs = {
+    missing: {label: 'Missing files'|t('asset-monitor') ~ ' (' ~ totals.missing|number ~ ')', url: url('asset-monitor/issues', {tab: 'missing'})},
+    unindexed: {label: 'Unindexed files'|t('asset-monitor') ~ ' (' ~ (issueCounts.unindexed ?? 0)|number ~ ')', url: url('asset-monitor/issues', {tab: 'unindexed'})},
+    oversized: {label: 'Oversized'|t('asset-monitor') ~ ' (' ~ totals.oversized.count|number ~ ')', url: url('asset-monitor/issues', {tab: 'oversized'})},
+    other: {label: 'Other issues'|t('asset-monitor'), url: url('asset-monitor/issues', {tab: 'other'})},
+} %}
+{% set selectedTab = tab %}
+
+{% block actionButton %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {% if canExport and tab != 'other' %}<a class="btn" href="{{ actionUrl('asset-monitor/issues/export', {tab: tab}) }}">{{ 'Export CSV'|t('asset-monitor') }}</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {{ m.failures() }}
+    {% if tab == 'missing' %}
+        <p class="am-muted">{{ 'Assets whose file the filesystem says isn’t there. Files that couldn’t be checked (permission or network problems) are under Other issues, never counted as missing. Missing assets are never deleted automatically: replace the file in Craft, or delete the asset there if it is no longer needed.'|t('asset-monitor') }}</p>
+        {% include 'asset-monitor/_components/asset-table' with {path: 'asset-monitor/issues', redirect: craft.app.request.url, can: {scan: currentUser.can('assetMonitor:runScans'), protect: false, export: false, recycle: false}, categories: [], emptyMessage: 'No missing files found.'|t('asset-monitor')} %}
+    {% elseif tab == 'oversized' %}
+        <p class="am-muted">{{ 'Assets larger than the size set for their type: images {image} MB, documents {document} MB, videos {video} MB, audio {audio} MB, archives {archive} MB, other files {other} MB. Nothing is compressed or resized.'|t('asset-monitor', thresholds) }}</p>
+        {% include 'asset-monitor/_components/asset-table' with {path: 'asset-monitor/issues', redirect: craft.app.request.url, can: {scan: currentUser.can('assetMonitor:runScans'), protect: false, export: false, recycle: false}, categories: [], emptyMessage: 'No oversized assets.'|t('asset-monitor')} %}
+    {% elseif tab == 'unindexed' %}
+        <p class="am-muted">{{ 'Files in a volume’s storage with no asset in Craft. Transform folders, hidden, temporary and system files are left out. To add them to Craft, use Utilities → Asset Indexes. Files can be kept, or moved to the recycle bin after a dry run; nothing is removed automatically, and they may still be linked from outside Craft.'|t('asset-monitor') }}
+            {% if currentUser.can('utility:asset-indexes') %}<a href="{{ url('utilities/asset-indexes') }}">{{ 'Asset Indexes'|t('asset-monitor') }}</a>{% endif %}</p>
+        {% for error in storageErrors %}
+            <div class="am-notice is-error"><p>{{ 'Storage could not be listed: {path} ({error})'|t('asset-monitor', {path: error.path ?: '/', error: error.detail}) }}</p></div>
+        {% endfor %}
+        {% if files|length %}
+            <form method="post" data-am-list>
+                {{ csrfInput() }}
+                <table class="data fullwidth am-table">
+                    <thead><tr>
+                        <th scope="col" class="am-check"><input type="checkbox" data-am-select-all aria-label="{{ 'Select all on this page'|t('asset-monitor') }}"></th>
+                        <th scope="col">{{ 'Path'|t('asset-monitor') }}</th><th scope="col">{{ 'Volume'|t('asset-monitor') }}</th><th scope="col">{{ 'Size'|t('asset-monitor') }}</th><th scope="col">{{ 'File date'|t('asset-monitor') }}</th><th scope="col">{{ 'Status'|t('asset-monitor') }}</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for file in files %}
+                            <tr>
+                                <td class="am-check"><input type="checkbox" name="issueIds[]" value="{{ file.id }}" data-am-item aria-label="{{ 'Select {file}'|t('asset-monitor', {file: file.path}) }}"></td>
+                                <td class="am-mono">{{ file.path }}</td>
+                                <td>{{ craft.app.volumes.getVolumeById(file.volumeId).name ?? '—' }}</td>
+                                <td class="nowrap">{{ amSize(file.size) }}</td>
+                                <td class="nowrap">{{ file.fileDateModified ? amDate(file.fileDateModified)|date('short') : '—' }}</td>
+                                <td>{{ file.status == 'protected' ? 'Kept'|t('asset-monitor') : 'Open'|t('asset-monitor') }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <div class="am-bulk">
+                    <span class="am-bulk-count" data-am-count aria-live="polite"></span>
+                    {% if canKeep %}
+                        <button type="submit" class="btn" formaction="{{ actionUrl('asset-monitor/issues/keep') }}" data-am-needs-selection>{{ 'Keep'|t('asset-monitor') }}</button>
+                        <button type="submit" class="btn" formaction="{{ actionUrl('asset-monitor/issues/unkeep') }}" data-am-needs-selection>{{ 'Stop keeping'|t('asset-monitor') }}</button>
+                    {% endif %}
+                    {% if canRecycle %}
+                        <button type="submit" class="btn submit" formaction="{{ actionUrl('asset-monitor/issues/unindexed-preview') }}" data-am-needs-selection>{{ 'Review cleanup…'|t('asset-monitor') }}</button>
+                    {% endif %}
+                </div>
+            </form>
+            {{ m.pagination(pageInfo, 'asset-monitor/issues', {tab: 'unindexed'}) }}
+        {% else %}
+            {{ m.empty('No unindexed files found. Full scans list storage when finding unindexed files is turned on.'|t('asset-monitor')) }}
+        {% endif %}
+    {% else %}
+        {% set sections = [
+            {title: 'File can’t be reached'|t('asset-monitor'), note: 'Permission problems, storage errors and network failures. These assets are uncertain, never unused.'|t('asset-monitor'), page: inaccessible, health: 'inaccessible'},
+            {title: 'Empty files'|t('asset-monitor'), note: 'Assets whose file is 0 bytes.'|t('asset-monitor'), page: empty, health: 'empty'},
+            {title: 'Unexpected extensions'|t('asset-monitor'), note: 'Extensions that are unusual for uploads, such as scripts. Review them; they are never opened.'|t('asset-monitor'), page: unexpected, health: 'unexpected'},
+            {title: 'Hash failed'|t('asset-monitor'), note: 'Files that could not be read to check for duplicates.'|t('asset-monitor'), page: hashFailed, health: 'hash-failed'},
+        ] %}
+        {% for section in sections %}
+            <div class="am-panel">
+                <h2>{{ section.title }} ({{ section.page.total|number }})</h2>
+                <p class="am-muted smalltext">{{ section.note }}</p>
+                {% if section.page.total %}
+                    <ul class="bullets">
+                        {% for row in section.page.rows %}<li><a href="{{ url('asset-monitor/assets/' ~ row.id) }}">{{ row.filename }}</a> <span class="am-muted">{{ row.volume ? row.volume.name }}</span></li>{% endfor %}
+                    </ul>
+                    {% if section.page.total > section.page.rows|length %}<p><a href="{{ url('asset-monitor/assets', {health: section.health}) }}">{{ 'See all'|t('asset-monitor') }}</a></p>{% endif %}
+                {% endif %}
+            </div>
+        {% endfor %}
+        <div class="am-panel">
+            <h2>{{ 'Unresolved references'|t('asset-monitor') }} ({{ unresolved|length|number }})</h2>
+            <p class="am-muted smalltext">{{ 'Reference tags or asset URLs in content and templates that lead to no asset: probably broken links or images.'|t('asset-monitor') }}</p>
+            {% if unresolved|length %}
+                <table class="data fullwidth"><thead><tr><th scope="col">{{ 'Reference'|t('asset-monitor') }}</th><th scope="col">{{ 'Where'|t('asset-monitor') }}</th><th scope="col">{{ 'Last found'|t('asset-monitor') }}</th></tr></thead>
+                    <tbody>{% for issue in unresolved %}<tr><td class="am-mono">{{ issue.path }}</td><td>{{ issue.location }}</td><td class="nowrap">{{ amDate(issue.dateUpdated)|datetime('short') }}</td></tr>{% endfor %}</tbody>
+                </table>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends '_layouts/cp' %}
+
+{% set title = '{type} #{id}'|t('asset-monitor', {type: scan.type.label(), id: scan.id}) %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'history' %}
+{% set crumbs = [{label: 'History & Reports'|t('asset-monitor'), url: url('asset-monitor/history')}] %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+
+{% block actionButton %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {% if canCancel and scan.status.isActive() %}
+        <form method="post">
+            {{ csrfInput() }}
+            {{ actionInput('asset-monitor/scan/cancel') }}
+            {{ hiddenInput('scanId', scan.id) }}
+            {{ redirectInput('asset-monitor/history/scans/' ~ scan.id) }}
+            <button type="submit" class="btn" data-am-confirm="{{ 'Cancel the scan?'|t('asset-monitor') }}">{{ 'Cancel scan'|t('asset-monitor') }}</button>
+        </form>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    <div class="am-grid-2">
+        <div class="am-panel">
+            <h2>{{ 'Summary'|t('asset-monitor') }}</h2>
+            <dl class="am-dl">
+                <dt>{{ 'Status'|t('asset-monitor') }}</dt><dd>{{ m.label(scan.status) }}{% if scan.status.isActive() and scan.phase %} — {{ scan.phase.label() }} ({{ (scan.phaseProgress() * 100)|round }}%){% endif %}</dd>
+                <dt>{{ 'Scope'|t('asset-monitor') }}</dt><dd>
+                    {% if scan.scope.assetIds ?? false %}{{ '{count, number} assets'|t('asset-monitor', {count: scan.scope.assetIds|length}) }}
+                    {% elseif scan.scope.volumeIds ?? false %}{{ scan.scope.volumeIds|map(id => craft.app.volumes.getVolumeById(id).name ?? id)|join(', ') }}
+                    {% else %}{{ 'Every scanned volume'|t('asset-monitor') }}{% endif %}
+                </dd>
+                <dt>{{ 'Assets read'|t('asset-monitor') }}</dt><dd>{{ '{done, number} of {total, number}'|t('asset-monitor', {done: scan.processedItems, total: scan.totalItems}) }}</dd>
+                <dt>{{ 'Started'|t('asset-monitor') }}</dt><dd>{{ scan.startedAt ? scan.startedAt|datetime('short') : '—' }}</dd>
+                <dt>{{ 'Finished'|t('asset-monitor') }}</dt><dd>{{ scan.completedAt ? scan.completedAt|datetime('short') : '—' }}</dd>
+                <dt>{{ 'Duration'|t('asset-monitor') }}</dt><dd>{{ scan.durationSeconds is not null ? '{seconds, number} s'|t('asset-monitor', {seconds: scan.durationSeconds}) : '—' }}</dd>
+                <dt>{{ 'Retries'|t('asset-monitor') }}</dt><dd>{{ scan.attempts|number }}</dd>
+                {% if scan.error %}<dt>{{ 'Error'|t('asset-monitor') }}</dt><dd>{{ scan.error }}</dd>{% endif %}
+            </dl>
+        </div>
+        <div class="am-panel">
+            <h2>{{ 'Checks'|t('asset-monitor') }}</h2>
+            {% if scan.detectorStatuses()|length %}
+                <dl class="am-dl">
+                    {% for handle, status in scan.detectorStatuses() %}
+                        <dt>{{ detectors[handle] is defined ? detectors[handle].displayName() : handle }}</dt><dd>{{ status.label() }}</dd>
+                    {% endfor %}
+                </dl>
+                {% if not scan.detectorsComplete() and not scan.status.isActive() %}
+                    <p class="am-muted">{{ 'Assets this scan covered are uncertain until every check completes.'|t('asset-monitor') }}</p>
+                {% endif %}
+            {% else %}
+                <p class="am-muted">{{ 'The usage checks haven’t run yet.'|t('asset-monitor') }}</p>
+            {% endif %}
+            {% if scan.dynamicReferences|length %}
+                <h3>{{ 'Dynamic asset queries'|t('asset-monitor') }}</h3>
+                <p class="am-muted smalltext">{{ 'These templates query assets with values only known when a page renders, so assets they could show are uncertain.'|t('asset-monitor') }}</p>
+                <ul class="bullets">{% for volumeId, location in scan.dynamicReferences %}<li>{{ volumeId == '*' ? 'Any volume'|t('asset-monitor') : (craft.app.volumes.getVolumeById(volumeId).name ?? volumeId) }}: <span class="am-mono">{{ location }}</span></li>{% endfor %}</ul>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if scan.summary|length %}
+        <div class="am-panel">
+            <h2>{{ 'Results'|t('asset-monitor') }}</h2>
+            <dl class="am-dl">
+                {% for key, value in scan.summary %}{% if value is not null and value is not iterable %}<dt>{{ key }}</dt><dd>{{ key in ['potentialSavings', 'transformBytes'] ? amSize(value) : value }}</dd>{% endif %}{% endfor %}
+            </dl>
+        </div>
+    {% endif %}
+
+    <div class="am-panel">
+        <h2>{{ 'Warnings ({count, number})'|t('asset-monitor', {count: scan.warningCount}) }}</h2>
+        {% if scan.warnings|length %}
+            <ul class="bullets">{% for warning in scan.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+            {% if scan.warningCount > scan.warnings|length %}<p class="am-muted">{{ 'Only the first {count, number} are kept.'|t('asset-monitor', {count: scan.warnings|length}) }}</p>{% endif %}
+        {% else %}
+            <p class="am-muted">{{ 'None.'|t('asset-monitor') }}</p>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends '_layouts/cp' %}
+
+{% set title = 'All Assets'|t('asset-monitor') %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'assets' %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+{% do view.registerTranslations('asset-monitor', ['{count, number} selected']) %}
+
+{% block actionButton %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {% if can.export %}
+        <a class="btn" href="{{ actionUrl('asset-monitor/assets/export', amParams(criteria, {type: 'inventory'})) }}">{{ 'Export CSV'|t('asset-monitor') }}</a>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {{ m.failures() }}
+    {% include 'asset-monitor/_components/filters' with {path: 'asset-monitor/assets'} %}
+    {% include 'asset-monitor/_components/asset-table' with {path: 'asset-monitor/assets', redirect: craft.app.request.url} %}
+{% endblock %}

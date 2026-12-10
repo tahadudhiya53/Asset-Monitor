@@ -1,0 +1,53 @@
+{# An asset list with selection and a bulk bar. Variables: page, criteria, can, categories, path, unused (bool), redirect. #}
+{% import 'asset-monitor/_components/macros' as m %}
+{% if page.rows|length %}
+    <form method="post" data-am-list>
+        {{ csrfInput() }}
+        {{ actionInput('asset-monitor/assets/bulk') }}
+        {{ redirectInput(redirect ?? path) }}
+        <div class="am-table-wrap">
+            <table class="data fullwidth am-table">
+                <caption class="visually-hidden">{{ 'Assets'|t('asset-monitor') }}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="am-check"><input type="checkbox" data-am-select-all aria-label="{{ 'Select all on this page'|t('asset-monitor') }}"></th>
+                        <th scope="col"><span class="visually-hidden">{{ 'Preview'|t('asset-monitor') }}</span></th>
+                        <th scope="col">{{ 'File'|t('asset-monitor') }}</th>
+                        <th scope="col">{{ 'Size'|t('asset-monitor') }}</th>
+                        <th scope="col">{{ 'Volume / folder'|t('asset-monitor') }}</th>
+                        <th scope="col">{{ 'Usage'|t('asset-monitor') }}</th>
+                        <th scope="col">{{ 'References'|t('asset-monitor') }}</th>
+                        <th scope="col">{{ 'Health'|t('asset-monitor') }}</th>
+                        <th scope="col">{{ 'Last scanned'|t('asset-monitor') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in page.rows %}
+                        <tr>
+                            <td class="am-check"><input type="checkbox" name="assetIds[]" value="{{ row.id }}" data-am-item aria-label="{{ 'Select {file}'|t('asset-monitor', {file: row.filename}) }}"></td>
+                            <td>{{ m.thumb(row.asset, row.extension) }}</td>
+                            <td>
+                                <a href="{{ url('asset-monitor/assets/' ~ row.id) }}">{{ row.filename }}</a>
+                                {% if row.asset and row.asset.title and row.asset.title != row.filename %}<div class="am-muted smalltext">{{ row.asset.title }}</div>{% endif %}
+                                <div class="am-muted smalltext">{{ row.asset ? row.asset.kind|capitalize }}</div>
+                            </td>
+                            <td class="nowrap">{{ amSize(row.size) }}</td>
+                            <td>{{ row.volume ? row.volume.name : '—' }}<div class="am-muted smalltext">/{{ row.folderPath }}</div></td>
+                            <td>
+                                {{ m.status(row.usage) }}
+                                <div class="am-reason">{{ row.reason }}</div>
+                            </td>
+                            <td>{{ (row.liveUsageCount ?? 0)|number }}{% if (row.usageCount ?? 0) > (row.liveUsageCount ?? 0) %} <span class="am-muted smalltext">({{ 'of {count, number}'|t('asset-monitor', {count: row.usageCount}) }})</span>{% endif %}</td>
+                            <td>{{ m.flags(row) }}</td>
+                            <td class="nowrap">{{ row.dateScanned ? amDate(row.dateScanned)|datetime('short') : '—' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {{ m.bulkBar(can, categories, unused ?? false) }}
+    </form>
+    {{ m.pagination({total: page.total, page: page.page, pageSize: page.pageSize, pageCount: page.pageCount}, path, criteria) }}
+{% else %}
+    {{ m.empty(emptyMessage ?? 'No assets match these filters.'|t('asset-monitor')) }}
+{% endif %}

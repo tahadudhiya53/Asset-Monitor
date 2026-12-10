@@ -1,0 +1,154 @@
+{# Pieces every Asset Monitor page shares. Status is never shown by colour alone: a label is always there. #}
+
+{% macro status(status) %}
+    <span class="status-label {{ status.color() }}" title="{{ status.description() }}"><span class="status" aria-hidden="true"></span><span class="status-label-text">{{ status.label() }}</span></span>
+{% endmacro %}
+
+{% macro label(enum) %}
+    <span class="status-label {{ enum.color() }}"><span class="status" aria-hidden="true"></span><span class="status-label-text">{{ enum.label() }}</span></span>
+{% endmacro %}
+
+{% macro flags(row) %}
+    <span class="am-flags">
+        {% if row.isProtected %}<span class="am-flag" title="{{ 'A protection rule keeps it from cleanup.'|t('asset-monitor') }}">{{ 'Protected'|t('asset-monitor') }}</span>{% endif %}
+        {% if row.isDuplicate %}<span class="am-flag">{{ 'Duplicate'|t('asset-monitor') }}</span>{% endif %}
+        {% if row.isOversized %}<span class="am-flag is-warning">{{ 'Oversized'|t('asset-monitor') }}</span>{% endif %}
+        {% if row.file is defined and row.file.value == 'missing' %}<span class="am-flag is-error">{{ 'File missing'|t('asset-monitor') }}</span>{% endif %}
+        {% if row.file is defined and row.file.isInconclusive() %}<span class="am-flag is-warning">{{ row.file.label() }}</span>{% endif %}
+        {% if row.isEmpty %}<span class="am-flag is-warning">{{ 'Empty file'|t('asset-monitor') }}</span>{% endif %}
+        {% if row.unexpectedExtension %}<span class="am-flag is-warning">{{ 'Unexpected extension'|t('asset-monitor') }}</span>{% endif %}
+        {% if row.recent ?? false %}<span class="am-flag" title="{{ 'Uploaded recently: not eligible for cleanup yet.'|t('asset-monitor') }}">{{ 'Recent'|t('asset-monitor') }}</span>{% endif %}
+        {% if row.stale %}<span class="am-flag is-warning" title="{{ 'Something changed since it was scanned.'|t('asset-monitor') }}">{{ 'Needs rescan'|t('asset-monitor') }}</span>{% endif %}
+        {% if row.hashError %}<span class="am-flag is-warning">{{ 'Hash failed'|t('asset-monitor') }}</span>{% endif %}
+    </span>
+{% endmacro %}
+
+{# A small preview. Images are shown through Craft's thumbnails in an <img> (an SVG can't run
+   scripts there); other files show their extension. #}
+{% macro thumb(asset, extension) %}
+    {% if asset and asset.kind == 'image' and asset.extension|lower != 'svg' %}
+        <img class="am-thumb" src="{{ craft.app.assets.getThumbUrl(asset, 80, 80) }}" alt="" loading="lazy" width="40" height="40">
+    {% else %}
+        <span class="am-ext" aria-hidden="true">{{ (extension ?? (asset ? asset.extension : ''))|slice(0, 4) }}</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro size(bytes) %}{{ amSize(bytes) }}{% endmacro %}
+
+{% macro card(value, label, url = null, note = null) %}
+    {% set content %}
+        <span class="am-card-value">{{ value }}</span>
+        <span class="am-card-label">{{ label }}</span>
+        {% if note %}<span class="am-card-note">{{ note }}</span>{% endif %}
+    {% endset %}
+    {% if url %}
+        <a class="am-card" href="{{ url }}">{{ content }}</a>
+    {% else %}
+        <div class="am-card">{{ content }}</div>
+    {% endif %}
+{% endmacro %}
+
+{% macro pagination(info, path, params) %}
+    {% if info.total > 0 %}
+        <nav class="flex pagination" aria-label="{{ 'Pages'|t('asset-monitor') }}">
+            {% if info.page > 1 %}
+                <a class="page-link prev-page" rel="prev" href="{{ url(path, amParams(params, {page: info.page - 1})) }}" title="{{ 'Previous Page'|t('app') }}" aria-label="{{ 'Previous Page'|t('app') }}"></a>
+            {% endif %}
+            {% if info.page < info.pageCount %}
+                <a class="page-link next-page" rel="next" href="{{ url(path, amParams(params, {page: info.page + 1})) }}" title="{{ 'Next Page'|t('app') }}" aria-label="{{ 'Next Page'|t('app') }}"></a>
+            {% endif %}
+            <div class="page-info">
+                {{ '{first, number}–{last, number} of {total, number}'|t('asset-monitor', {first: (info.page - 1) * info.pageSize + 1, last: min(info.page * info.pageSize, info.total), total: info.total}) }}
+            </div>
+        </nav>
+    {% endif %}
+{% endmacro %}
+
+{% macro empty(message, actionUrl = null, actionLabel = null) %}
+    <div class="zilch">
+        <p>{{ message }}</p>
+        {% if actionUrl %}<p><a class="btn" href="{{ actionUrl }}">{{ actionLabel }}</a></p>{% endif %}
+    </div>
+{% endmacro %}
+
+{# A bar chart that is also a table: label, count, size, and the bar. #}
+{% macro bars(rows, caption, countLabel = null) %}
+    {% if rows|length %}
+        {% set widths = amBarWidths(rows|map(r => r.bytes)) %}
+        <table class="am-bars">
+            <caption class="visually-hidden">{{ caption }}</caption>
+            <thead class="visually-hidden">
+                <tr><th scope="col">{{ 'Name'|t('asset-monitor') }}</th><th scope="col">{{ countLabel ?? 'Assets'|t('asset-monitor') }}</th><th scope="col">{{ 'Size'|t('asset-monitor') }}</th><th scope="col">{{ 'Share'|t('asset-monitor') }}</th></tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <th scope="row">{{ row.label }}</th>
+                        <td class="am-num">{{ row.count is same as('') ? '' : row.count|number }}</td>
+                        <td class="am-num">{{ amSize(row.bytes) }}</td>
+                        <td class="am-bar-cell"><div class="am-bar" style="width: {{ widths[loop.index0] }}%"></div></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="am-muted">{{ 'Nothing to show yet.'|t('asset-monitor') }}</p>
+    {% endif %}
+{% endmacro %}
+
+{# A line chart over time, with the same numbers in a hidden table for screen readers. #}
+{% macro line(points, caption, format = 'bytes') %}
+    {% if points|length > 1 %}
+        {% set values = points|map(p => p.value) %}
+        <svg class="am-chart" viewBox="0 0 600 160" role="img" aria-label="{{ caption }}" preserveAspectRatio="none">
+            <line class="am-axis" x1="0" y1="152" x2="600" y2="152"></line>
+            <polyline points="{{ amLinePoints(values, 600, 160) }}"></polyline>
+        </svg>
+        <p class="am-muted smalltext">
+            {{ points|first.label }}: {{ format == 'bytes' ? amSize(points|first.value) : points|first.value|number }}
+            → {{ points|last.label }}: {{ format == 'bytes' ? amSize(points|last.value) : points|last.value|number }}
+        </p>
+        <table class="visually-hidden">
+            <caption>{{ caption }}</caption>
+            {% for p in points %}<tr><th scope="row">{{ p.label }}</th><td>{{ format == 'bytes' ? amSize(p.value) : p.value|number }}</td></tr>{% endfor %}
+        </table>
+    {% else %}
+        <p class="am-muted">{{ 'Growth appears after scans on two different days.'|t('asset-monitor') }}</p>
+    {% endif %}
+{% endmacro %}
+
+{% macro failures() %}
+    {% set failures = craft.app.has('session') ? craft.app.session.getFlash('assetmonitor-failures', []) : [] %}
+    {% if failures %}
+        <div class="am-notice is-error" role="alert">
+            <p>{{ 'These could not be changed:'|t('asset-monitor') }}</p>
+            <ul class="bullets">
+                {% for failure in failures %}<li><strong>{{ failure.name }}</strong>: {{ failure.reason }}</li>{% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+{% endmacro %}
+
+{# The bulk bar of an asset list form. #}
+{% macro bulkBar(can, categories, unused = false) %}
+    <div class="am-bulk" role="group" aria-label="{{ 'Actions for selected assets'|t('asset-monitor') }}">
+        <span class="am-bulk-count" data-am-count aria-live="polite">{{ '{count, number} selected'|t('asset-monitor', {count: 0}) }}</span>
+        {% if can.scan %}
+            <button type="submit" class="btn" name="intent" value="rescan" data-am-needs-selection>{{ 'Rescan'|t('asset-monitor') }}</button>
+        {% endif %}
+        {% if can.protect %}
+            <label class="visually-hidden" for="am-bulk-category">{{ 'Protection reason'|t('asset-monitor') }}</label>
+            <select id="am-bulk-category" name="category">
+                {% for category in categories %}<option value="{{ category.value }}">{{ category.label() }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn" name="intent" value="protect" data-am-needs-selection>{{ 'Protect'|t('asset-monitor') }}</button>
+            <button type="submit" class="btn" name="intent" value="unprotect" data-am-needs-selection data-am-confirm="{{ 'Remove the protection of the selected assets? Volume, folder and pattern rules still apply.'|t('asset-monitor') }}">{{ 'Unprotect'|t('asset-monitor') }}</button>
+        {% endif %}
+        {% if can.export %}
+            <button type="submit" class="btn" name="intent" value="zip" data-am-needs-selection>{{ 'Download ZIP'|t('asset-monitor') }}</button>
+        {% endif %}
+        {% if can.recycle and unused %}
+            <button type="submit" class="btn submit" name="intent" value="cleanup" data-am-needs-selection>{{ 'Review cleanup…'|t('asset-monitor') }}</button>
+        {% endif %}
+    </div>
+{% endmacro %}

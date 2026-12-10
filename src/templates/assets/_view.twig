@@ -1,0 +1,134 @@
+{% extends '_layouts/cp' %}
+
+{% set title = asset.filename %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'assets' %}
+{% set crumbs = [{label: 'All Assets'|t('asset-monitor'), url: url('asset-monitor/assets')}] %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+
+{% block actionButton %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    <div class="flex">
+        {% if can.edit %}<a class="btn" href="{{ asset.cpEditUrl }}">{{ 'Edit in Craft'|t('asset-monitor') }}</a>{% endif %}
+        {% if can.scan %}
+            <form method="post">
+                {{ csrfInput() }}
+                {{ actionInput('asset-monitor/assets/bulk') }}
+                {{ hiddenInput('intent', 'rescan') }}
+                {{ hiddenInput('assetIds[]', asset.id) }}
+                {{ redirectInput('asset-monitor/assets/' ~ asset.id) }}
+                <button type="submit" class="btn">{{ 'Rescan'|t('asset-monitor') }}</button>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {% set usage = row ? row.usage : null %}
+    <div class="am-grid-2">
+        <div class="am-panel">
+            <h2>{{ 'Usage'|t('asset-monitor') }}</h2>
+            {% if usage %}
+                <p>{{ m.status(usage) }}</p>
+                <p>{{ row.reason }}</p>
+                <p class="am-muted smalltext">{{ usage.description() }}</p>
+            {% else %}
+                <p>{{ 'Not scanned yet.'|t('asset-monitor') }}</p>
+            {% endif %}
+            {% if eligibility %}
+                <h3>{{ 'Cleanup'|t('asset-monitor') }}</h3>
+                {% if eligibility.eligible %}
+                    <p>{{ 'Eligible for the recycle bin, as far as stored results show. Every rule is checked again, live, before anything is moved.'|t('asset-monitor') }}</p>
+                {% else %}
+                    <ul class="bullets">{% for reason in eligibility.blockers %}<li>{{ reason }}</li>{% endfor %}</ul>
+                {% endif %}
+            {% endif %}
+        </div>
+        <div class="am-panel">
+            <h2>{{ 'File'|t('asset-monitor') }}</h2>
+            <dl class="am-dl">
+                <dt>{{ 'Preview'|t('asset-monitor') }}</dt><dd>{{ m.thumb(asset) }}</dd>
+                <dt>{{ 'Title'|t('asset-monitor') }}</dt><dd>{{ asset.title }}</dd>
+                <dt>{{ 'Volume'|t('asset-monitor') }}</dt><dd>{{ asset.volume.name }}</dd>
+                <dt>{{ 'Path'|t('asset-monitor') }}</dt><dd class="am-mono">{{ asset.getPath() }}</dd>
+                <dt>{{ 'Kind'|t('asset-monitor') }}</dt><dd>{{ asset.kind }} ({{ asset.mimeType ?? '—' }})</dd>
+                <dt>{{ 'Size'|t('asset-monitor') }}</dt><dd>{{ amSize(asset.size) }}</dd>
+                <dt>{{ 'Uploaded'|t('asset-monitor') }}</dt><dd>{{ asset.dateCreated|datetime('short') }}</dd>
+                <dt>{{ 'File modified'|t('asset-monitor') }}</dt><dd>{{ asset.dateModified ? asset.dateModified|datetime('short') : '—' }}</dd>
+                <dt>{{ 'File status'|t('asset-monitor') }}</dt><dd>{{ row ? m.label(row.file) : '—' }}{% if record and record.fileError %} <span class="am-muted">{{ record.fileError }}</span>{% endif %}</dd>
+                <dt>{{ 'SHA-256'|t('asset-monitor') }}</dt><dd class="am-mono">{{ record.contentHash ?? 'Not computed (only for files sharing their size with another)'|t('asset-monitor') }}</dd>
+                <dt>{{ 'Health'|t('asset-monitor') }}</dt><dd>{{ row ? m.flags(row) : '—' }}</dd>
+                <dt>{{ 'Last scanned'|t('asset-monitor') }}</dt><dd>{{ record and record.dateScanned ? amDate(record.dateScanned)|datetime('short') : '—' }}{% if scan %} — <a href="{{ url('asset-monitor/history/scans/' ~ scan.id) }}">{{ scan.type.label() }} #{{ scan.id }}</a>{% endif %}</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="am-panel" id="usage">
+        <h2>{{ 'Where it is used'|t('asset-monitor') }}</h2>
+        {% if evidence is null %}
+            <p class="am-muted">{{ 'You don’t have permission to view asset usage.'|t('asset-monitor') }}</p>
+        {% elseif evidence|length %}
+            {% include 'asset-monitor/usage/_rows' with {rows: evidence, showAsset: false} %}
+        {% else %}
+            <p>{{ 'No reference was found by the checks that ran.'|t('asset-monitor') }}</p>
+        {% endif %}
+        <p class="am-muted smalltext">{{ 'References outside Craft (emails, apps, other websites, JavaScript-built pages) can’t be detected. Protect assets you know are used there.'|t('asset-monitor') }}</p>
+    </div>
+
+    <div class="am-grid-2">
+        <div class="am-panel">
+            <h2>{{ 'Protection'|t('asset-monitor') }}</h2>
+            <p>{{ protection ?? 'Not protected.'|t('asset-monitor') }}</p>
+            {% if rules|length %}
+                <ul class="bullets">
+                    {% for rule in rules %}<li>{{ rule.reason ?: '—' }}{% if rule.expiresAt %} ({{ 'until {date}'|t('asset-monitor', {date: amDate(rule.expiresAt)|date('short')}) }}){% endif %}{% if not rule.enabled %} — {{ 'off'|t('asset-monitor') }}{% endif %}</li>{% endfor %}
+                </ul>
+            {% endif %}
+            {% if can.protect %}
+                <form method="post">
+                    {{ csrfInput() }}
+                    {{ actionInput('asset-monitor/assets/bulk') }}
+                    {{ hiddenInput('assetIds[]', asset.id) }}
+                    {{ redirectInput('asset-monitor/assets/' ~ asset.id) }}
+                    <div class="field">
+                        <label for="am-reason">{{ 'Reason'|t('asset-monitor') }}</label>
+                        <input type="text" class="text fullwidth" id="am-reason" name="reason" maxlength="2000">
+                    </div>
+                    <div class="field">
+                        <label for="am-category">{{ 'Used by'|t('asset-monitor') }}</label>
+                        <div class="select"><select id="am-category" name="category">{% for category in categories %}<option value="{{ category.value }}">{{ category.label() }}</option>{% endfor %}</select></div>
+                    </div>
+                    <div class="field">
+                        <label for="am-expires">{{ 'Until (optional)'|t('asset-monitor') }}</label>
+                        <input type="date" class="text" id="am-expires" name="expiresAt">
+                    </div>
+                    <div class="am-actions">
+                        <button type="submit" class="btn submit" name="intent" value="protect">{{ 'Protect'|t('asset-monitor') }}</button>
+                        {% if rules|length %}<button type="submit" class="btn" name="intent" value="unprotect" data-am-confirm="{{ 'Remove this asset’s protection?'|t('asset-monitor') }}">{{ 'Unprotect'|t('asset-monitor') }}</button>{% endif %}
+                    </div>
+                </form>
+            {% endif %}
+        </div>
+        <div class="am-panel">
+            <h2>{{ 'Duplicates'|t('asset-monitor') }}</h2>
+            {% if duplicates and duplicates.members|length > 1 %}
+                <p>{{ '{count, number} identical files.'|t('asset-monitor', {count: duplicates.members|length}) }} <a href="{{ url('asset-monitor/duplicates/' ~ record.contentHash) }}">{{ 'View group'|t('asset-monitor') }}</a></p>
+            {% else %}
+                <p>{{ 'No identical file was found.'|t('asset-monitor') }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="am-panel">
+        <h2>{{ 'History'|t('asset-monitor') }}</h2>
+        {% if history|length %}
+            <table class="data fullwidth">
+                <thead><tr><th scope="col">{{ 'Date'|t('asset-monitor') }}</th><th scope="col">{{ 'What'|t('asset-monitor') }}</th><th scope="col">{{ 'By'|t('asset-monitor') }}</th></tr></thead>
+                <tbody>{% for entry in history %}<tr><td class="nowrap">{{ amDate(entry.dateCreated)|datetime('short') }}</td><td>{{ entry.message }}</td><td>{{ entry.userName ?? '—' }}</td></tr>{% endfor %}</tbody>
+            </table>
+        {% else %}
+            <p class="am-muted">{{ 'Nothing recorded for this asset yet.'|t('asset-monitor') }}</p>
+        {% endif %}
+    </div>
+{% endblock %}

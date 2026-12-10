@@ -1,0 +1,51 @@
+{% extends '_layouts/cp' %}
+
+{% set title = 'Review cleanup'|t('asset-monitor') %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = type.value == 'unindexed-cleanup' ? 'issues' : 'unused' %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {% set eligible = operation.items|filter(i => i.result == 'eligible') %}
+    {% set bytes = eligible|reduce((carry, i) => carry + i.size, 0) %}
+
+    <div class="am-notice is-info">
+        <p><strong>{{ 'This is a dry run. Nothing has changed.'|t('asset-monitor') }}</strong>
+            {{ '{eligible, number} of {total, number} can be moved to the recycle bin ({size}). Each one is backed up and the backup verified before its file is removed, and every rule is checked again immediately before it moves. You can restore them for {days, number} days.'|t('asset-monitor', {eligible: eligible|length, total: operation.items|length, size: amSize(bytes), days: settings.recycleRetentionDays}) }}</p>
+    </div>
+
+    <table class="data fullwidth am-table">
+        <caption class="visually-hidden">{{ 'Dry run results'|t('asset-monitor') }}</caption>
+        <thead><tr><th scope="col">{{ 'File'|t('asset-monitor') }}</th><th scope="col">{{ 'Volume'|t('asset-monitor') }}</th><th scope="col">{{ 'Size'|t('asset-monitor') }}</th><th scope="col">{{ 'Result'|t('asset-monitor') }}</th><th scope="col">{{ 'Why'|t('asset-monitor') }}</th></tr></thead>
+        <tbody>
+            {% for item in operation.items %}
+                <tr>
+                    <td>{% if item.assetId ?? false %}<a href="{{ url('asset-monitor/assets/' ~ item.assetId) }}">{{ item.filename }}</a>{% else %}{{ item.filename }}{% endif %}</td>
+                    <td>{{ item.volume ?? '—' }}</td>
+                    <td class="nowrap">{{ amSize(item.size) }}</td>
+                    <td>{{ item.result == 'eligible' ? 'Eligible'|t('asset-monitor') : 'Blocked'|t('asset-monitor') }}</td>
+                    <td>{% if item.reasons|length %}<ul class="bullets">{% for reason in item.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% else %}—{% endif %}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if operation.status != 'preview' %}
+        <p>{{ 'This dry run was already confirmed or has expired.'|t('asset-monitor') }} <a href="{{ url('asset-monitor/history/operations/' ~ operation.id) }}">{{ 'See the result'|t('asset-monitor') }}</a></p>
+    {% elseif eligible|length and token %}
+        <form method="post">
+            {{ csrfInput() }}
+            {{ actionInput(type.value == 'unindexed-cleanup' ? 'asset-monitor/issues/unindexed-run' : 'asset-monitor/cleanup/confirm') }}
+            {{ hiddenInput('operationId', operation.id) }}
+            {{ hiddenInput('token', token) }}
+            <p class="am-muted">{{ 'This dry run can be confirmed until {time}.'|t('asset-monitor', {time: amDate(operation.expiresAt)|time('short')}) }}</p>
+            <button type="submit" class="btn submit" data-am-confirm="{{ 'Move {count, number} items to the recycle bin?'|t('asset-monitor', {count: eligible|length}) }}">{{ 'Move {count, number} to the recycle bin'|t('asset-monitor', {count: eligible|length}) }}</button>
+            <a class="btn" href="{{ url(type.value == 'unindexed-cleanup' ? 'asset-monitor/issues?tab=unindexed' : 'asset-monitor/unused') }}">{{ 'Cancel'|t('asset-monitor') }}</a>
+        </form>
+    {% elseif not token %}
+        <p>{{ 'This dry run belongs to another session. Make a new one to continue.'|t('asset-monitor') }}</p>
+    {% else %}
+        <p>{{ 'Nothing can be moved. Resolve the reasons above, rescan, and try again.'|t('asset-monitor') }}</p>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends '_layouts/cp' %}
+
+{% set title = entry.filename %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'recycle-bin' %}
+{% set crumbs = [{label: 'Recycle Bin'|t('asset-monitor'), url: url('asset-monitor/recycle-bin')}] %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {{ m.failures() }}
+    <div class="am-grid-2">
+        <div class="am-panel">
+            <h2>{{ 'What was removed'|t('asset-monitor') }}</h2>
+            <dl class="am-dl">
+                <dt>{{ 'Status'|t('asset-monitor') }}</dt><dd>{{ m.label(amRecycleStatus(entry.status)) }}</dd>
+                <dt>{{ 'Asset'|t('asset-monitor') }}</dt><dd>{{ entry.assetId ? ('#' ~ entry.assetId ~ ' (' ~ entry.assetUid ~ ')') : 'Unindexed file (no asset)'|t('asset-monitor') }}</dd>
+                <dt>{{ 'Title'|t('asset-monitor') }}</dt><dd>{{ entry.title ?? '—' }}</dd>
+                <dt>{{ 'Volume'|t('asset-monitor') }}</dt><dd>{{ entry.volumeName }} ({{ entry.volumeHandle }})</dd>
+                <dt>{{ 'Path'|t('asset-monitor') }}</dt><dd class="am-mono">{{ entry.path }}</dd>
+                <dt>{{ 'Size'|t('asset-monitor') }}</dt><dd>{{ amSize(entry.size) }}</dd>
+                <dt>{{ 'SHA-256'|t('asset-monitor') }}</dt><dd class="am-mono">{{ entry.contentHash }}</dd>
+                <dt>{{ 'Reason'|t('asset-monitor') }}</dt><dd>{{ entry.reason ?? '—' }}</dd>
+                <dt>{{ 'Moved'|t('asset-monitor') }}</dt><dd>{{ entry.dateDeleted ? amDate(entry.dateDeleted)|datetime('short') : '—' }} {{ entry.deletedByName ? '— ' ~ entry.deletedByName }}</dd>
+                <dt>{{ 'Kept until'|t('asset-monitor') }}</dt><dd>{{ entry.expiresAt ? amDate(entry.expiresAt)|date('short') : '—' }}</dd>
+                {% if entry.restoredAt %}<dt>{{ 'Restored'|t('asset-monitor') }}</dt><dd>{{ amDate(entry.restoredAt)|datetime('short') }} ({{ entry.restoreMode }}){% if entry.restoredAssetId %} — <a href="{{ url('asset-monitor/assets/' ~ entry.restoredAssetId) }}">#{{ entry.restoredAssetId }}</a>{% endif %}</dd>{% endif %}
+                {% if entry.purgedAt %}<dt>{{ 'Permanently deleted'|t('asset-monitor') }}</dt><dd>{{ amDate(entry.purgedAt)|datetime('short') }}</dd>{% endif %}
+                {% if entry.error %}<dt>{{ 'Note'|t('asset-monitor') }}</dt><dd>{{ entry.error }}</dd>{% endif %}
+                {% if metadata.mimeType ?? false %}<dt>{{ 'Type'|t('asset-monitor') }}</dt><dd>{{ metadata.mimeType }}{% if metadata.width ?? false %}, {{ metadata.width }}×{{ metadata.height }}{% endif %}</dd>{% endif %}
+            </dl>
+        </div>
+        <div class="am-panel">
+            <h2>{{ 'Restore'|t('asset-monitor') }}</h2>
+            {% if entry.status == 'quarantined' %}
+                {% if options.exact %}
+                    <p>{{ entry.assetId ? 'The file can be put back and the same asset restored, with its ID, field values and relations.'|t('asset-monitor') : 'The file can be put back at its original path.'|t('asset-monitor') }}</p>
+                    {% if options.until %}<p class="am-muted">{{ 'Possible until {date}, when Craft permanently removes trashed elements.'|t('asset-monitor', {date: options.until|date('short')}) }}</p>{% endif %}
+                {% else %}
+                    <p>{{ options.reason }}</p>
+                {% endif %}
+                {% if can.restore %}
+                    <form method="post" class="am-actions">
+                        {{ csrfInput() }}
+                        {{ actionInput('asset-monitor/recycle-bin/restore') }}
+                        {{ hiddenInput('ids[]', entry.id) }}
+                        {{ redirectInput('asset-monitor/recycle-bin/' ~ entry.id) }}
+                        {% if options.exact %}<button type="submit" class="btn submit" name="mode" value="exact">{{ 'Restore'|t('asset-monitor') }}</button>{% endif %}
+                        {% if options.new %}<button type="submit" class="btn" name="mode" value="new" data-am-confirm="{{ 'Restore as a new asset? It gets a new ID and its old relations are not restored.'|t('asset-monitor') }}">{{ 'Restore as a new asset'|t('asset-monitor') }}</button>{% endif %}
+                    </form>
+                {% endif %}
+                {% if can.download %}
+                    <p><a class="btn" href="{{ actionUrl('asset-monitor/recycle-bin/download', {id: entry.id}) }}">{{ 'Download backup'|t('asset-monitor') }}</a></p>
+                {% endif %}
+                {% if can.purge %}
+                    <form method="post">
+                        {{ csrfInput() }}
+                        {{ actionInput('asset-monitor/recycle-bin/purge') }}
+                        {{ hiddenInput('ids[]', entry.id) }}
+                        {{ redirectInput('asset-monitor/recycle-bin') }}
+                        <button type="submit" class="btn" data-am-confirm="{{ 'Permanently delete this item? Its backup is deleted and it can’t be restored.'|t('asset-monitor') }}">{{ 'Delete permanently'|t('asset-monitor') }}</button>
+                    </form>
+                {% endif %}
+            {% else %}
+                <p>{{ 'Nothing to restore: this item is {status}.'|t('asset-monitor', {status: amRecycleStatus(entry.status).label()|lower}) }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="am-panel">
+        <h2>{{ 'History'|t('asset-monitor') }}</h2>
+        <table class="data fullwidth">
+            <tbody>{% for log in history %}<tr><td class="nowrap">{{ amDate(log.dateCreated)|datetime('short') }}</td><td>{{ log.message }}</td><td>{{ log.userName ?? '—' }}</td></tr>{% else %}<tr><td>—</td></tr>{% endfor %}</tbody>
+        </table>
+    </div>
+{% endblock %}

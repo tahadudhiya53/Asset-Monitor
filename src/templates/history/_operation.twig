@@ -1,0 +1,47 @@
+{% extends '_layouts/cp' %}
+
+{% set title = '{type} #{id}'|t('asset-monitor', {type: type.label(), id: operation.id}) %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'history' %}
+{% set crumbs = [{label: 'History & Reports'|t('asset-monitor'), url: url('asset-monitor/history', {tab: 'operations'})}] %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {% if status.value == 'running' %}
+        <div class="am-notice is-info" role="status"><p>{{ 'Running in Craft’s queue. Reload to see progress.'|t('asset-monitor') }}</p></div>
+    {% endif %}
+    <div class="am-cards">
+        {{ m.card(status.label(), 'Status'|t('asset-monitor')) }}
+        {{ m.card(operation.succeeded|number, 'Done'|t('asset-monitor')) }}
+        {{ m.card(operation.failed|number, 'Failed'|t('asset-monitor')) }}
+        {{ m.card(operation.skipped|number, 'Skipped'|t('asset-monitor')) }}
+        {{ m.card(amSize(operation.bytes), 'Storage'|t('asset-monitor')) }}
+    </div>
+    <dl class="am-dl am-panel">
+        <dt>{{ 'By'|t('asset-monitor') }}</dt><dd>{{ operation.userName ?? 'Console'|t('asset-monitor') }}</dd>
+        <dt>{{ 'Started'|t('asset-monitor') }}</dt><dd>{{ operation.startedAt ? amDate(operation.startedAt)|datetime('short') : '—' }}</dd>
+        <dt>{{ 'Finished'|t('asset-monitor') }}</dt><dd>{{ operation.completedAt ? amDate(operation.completedAt)|datetime('short') : '—' }}</dd>
+        {% if operation.reason %}<dt>{{ 'Reason'|t('asset-monitor') }}</dt><dd>{{ operation.reason }}</dd>{% endif %}
+        {% if operation.error %}<dt>{{ 'Error'|t('asset-monitor') }}</dt><dd>{{ operation.error }}</dd>{% endif %}
+    </dl>
+
+    <table class="data fullwidth am-table">
+        <caption class="visually-hidden">{{ 'Items'|t('asset-monitor') }}</caption>
+        <thead><tr><th scope="col">{{ 'Item'|t('asset-monitor') }}</th><th scope="col">{{ 'Result'|t('asset-monitor') }}</th><th scope="col">{{ 'Details'|t('asset-monitor') }}</th></tr></thead>
+        <tbody>
+            {% for item in operation.items %}
+                {% set result = amEnum('ItemResult', item.result) %}
+                <tr>
+                    <td>{{ item.filename ?? ('#' ~ (item.assetId ?? item.issueId ?? '')) }}{% if item.size ?? false %} <span class="am-muted smalltext">{{ amSize(item.size) }}</span>{% endif %}</td>
+                    <td>{{ result ? m.label(result) : item.result }}</td>
+                    <td>
+                        {% if item.recycleBinId ?? false %}<a href="{{ url('asset-monitor/recycle-bin/' ~ item.recycleBinId) }}">{{ 'In the recycle bin'|t('asset-monitor') }}</a>{% endif %}
+                        {% for reason in item.reasons ?? [] %}<div>{{ reason }}</div>{% endfor %}
+                        {% for change in item.changes ?? [] %}<div>{{ change.title }} — {{ change.field }}</div>{% endfor %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}

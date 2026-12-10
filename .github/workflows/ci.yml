@@ -1,0 +1,113 @@
+name: CI
+
+# Checks only: nothing here publishes, tags or deploys.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, zip, gd, pdo_mysql, pdo_pgsql
+          coverage: none
+      - name: Validate composer.json
+        run: composer validate
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+      - name: PHP syntax
+        run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Coding standard
+        run: composer check-cs
+      - name: Static analysis
+        run: composer phpstan
+      - name: Unit tests
+        run: composer test
+      - name: Security audit
+        run: composer audit
+
+  integration:
+    name: Integration (${{ matrix.db }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: mysql
+            port: 3306
+          - db: pgsql
+            port: 5432
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: craft
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: craft
+          POSTGRES_PASSWORD: root
+          POSTGRES_DB: craft
+        ports: ['5432:5432']
+        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=5
+    env:
+      CRAFT_DB_DRIVER: ${{ matrix.db }}
+      CRAFT_DB_SERVER: 127.0.0.1
+      CRAFT_DB_PORT: ${{ matrix.port }}
+      CRAFT_DB_DATABASE: craft
+      CRAFT_DB_USER: ${{ matrix.db == 'mysql' && 'root' || 'craft' }}
+      CRAFT_DB_PASSWORD: root
+      CRAFT_DB_SCHEMA: public
+      CRAFT_SECURITY_KEY: ci-only-not-a-secret-key-0123456789
+      CRAFT_ENVIRONMENT: dev
+      CRAFT_DEV_MODE: 'true'
+      CRAFT_ALLOW_ADMIN_CHANGES: 'true'
+    steps:
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: intl, zip, gd, pdo_mysql, pdo_pgsql
+          coverage: none
+      - name: Create a Craft 5 project
+        run: composer create-project craftcms/craft craft --no-interaction --no-progress
+      - uses: actions/checkout@v4
+        with:
+          path: craft/plugins/Asset-Monitor
+      - name: Require the plugin from its folder
+        working-directory: craft
+        run: |
+          composer config repositories.asset-monitor path plugins/Asset-Monitor
+          composer require tahadudhiya53/craft-asset-monitor:'*' --no-interaction --no-progress
+      - name: Install Craft and the plugin
+        working-directory: craft
+        run: |
+          php craft install --interactive=0 --email=ci@example.com --username=admin --password=ci-password-123 --site-name=CI --site-url=http://localhost --language=en-US
+          php craft plugin/install asset-monitor
+      - name: Install the plugin's test tools
+        working-directory: craft/plugins/Asset-Monitor
+        run: composer install --no-interaction --no-progress
+      - name: Integration and security tests
+        working-directory: craft/plugins/Asset-Monitor
+        run: php vendor/bin/phpunit -c phpunit.integration.xml.dist
+      - name: Uninstall and reinstall
+        working-directory: craft
+        run: |
+          php craft plugin/uninstall asset-monitor
+          php craft plugin/install asset-monitor
+          php craft asset-monitor/scan/full --wait

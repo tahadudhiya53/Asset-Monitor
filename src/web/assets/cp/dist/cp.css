@@ -1,0 +1,326 @@
+/* Asset Monitor: additions to Craft's control panel. Every rule is .am- prefixed. Colours come from
+   Craft's own custom properties, so light and dark mode follow the control panel. */
+
+.am-page {
+    --am-space-1: 8px;
+    --am-space-2: 12px;
+    --am-space-3: 16px;
+    --am-space-4: 24px;
+    --am-radius: 8px;
+    --am-border: var(--hairline-color, rgba(51, 64, 77, 0.1));
+    --am-muted: var(--medium-text-color, #606d7b);
+    --am-soft-bg: var(--gray-050, #f3f7fc);
+    --am-bar: var(--link-color, #2563eb);
+}
+
+.am-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: var(--am-space-2);
+    margin: 0 0 var(--am-space-4);
+}
+
+.am-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: var(--am-space-3) 20px;
+    border: 1px solid var(--am-border);
+    border-radius: var(--am-radius);
+    background: var(--white, #fff);
+    color: inherit;
+    text-decoration: none;
+}
+
+a.am-card:hover,
+a.am-card:focus-visible {
+    border-color: var(--am-bar);
+    text-decoration: none;
+}
+
+.am-card-value {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.am-card-label {
+    color: var(--am-muted);
+    font-size: 13px;
+}
+
+.am-card-note {
+    color: var(--am-muted);
+    font-size: 12px;
+}
+
+.am-panel {
+    margin: 0 0 var(--am-space-4);
+    padding: var(--am-space-3) 20px;
+    border: 1px solid var(--am-border);
+    border-radius: var(--am-radius);
+    background: var(--white, #fff);
+}
+
+.am-panel > h2,
+.am-panel > h3 {
+    margin-top: 0;
+}
+
+.am-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: var(--am-space-4);
+}
+
+.am-notice {
+    margin: 0 0 var(--am-space-3);
+    padding: var(--am-space-2) var(--am-space-3);
+    border-radius: var(--am-radius);
+    border-inline-start: 4px solid var(--warning-color, #ca8a04);
+    background: var(--yellow-050, #fefce8);
+}
+
+.am-notice.is-info {
+    border-inline-start-color: var(--am-bar);
+    background: var(--blue-050, #eff6ff);
+}
+
+.am-notice.is-error {
+    border-inline-start-color: var(--error-color, #cf1124);
+    background: var(--red-050, #fef2f2);
+}
+
+.am-notice > :last-child {
+    margin-bottom: 0;
+}
+
+.am-progress {
+    height: 10px;
+    margin: var(--am-space-1) 0;
+    border-radius: 5px;
+    background: var(--am-soft-bg);
+    overflow: hidden;
+}
+
+.am-progress > div {
+    height: 100%;
+    background: var(--am-bar);
+    transition: width 0.3s ease;
+}
+
+/* Bar charts: a table whose last cell draws the bar, so the numbers are always readable. */
+.am-bars {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.am-bars th,
+.am-bars td {
+    padding: 4px 8px 4px 0;
+    text-align: start;
+    vertical-align: middle;
+    font-weight: normal;
+}
+
+.am-bars td.am-num {
+    white-space: nowrap;
+    text-align: end;
+    color: var(--am-muted);
+}
+
+.am-bars .am-bar-cell {
+    width: 45%;
+}
+
+.am-bar {
+    height: 12px;
+    border-radius: 3px;
+    background: var(--am-bar);
+    min-width: 0;
+}
+
+.am-chart {
+    width: 100%;
+    height: auto;
+    max-height: 180px;
+}
+
+.am-chart polyline {
+    fill: none;
+    stroke: var(--am-bar);
+    stroke-width: 2;
+}
+
+.am-chart .am-axis {
+    stroke: var(--am-border);
+}
+
+.am-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--am-space-1);
+    align-items: flex-end;
+    margin: 0 0 var(--am-space-3);
+}
+
+.am-filters .field {
+    margin: 0;
+}
+
+.am-filters label {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--am-muted);
+    font-size: 12px;
+}
+
+.am-flags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.am-flag {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid var(--am-border);
+    border-radius: 10px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.am-flag.is-warning {
+    border-color: var(--warning-color, #ca8a04);
+}
+
+.am-flag.is-error {
+    border-color: var(--error-color, #cf1124);
+}
+
+.am-thumb {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    border-radius: 4px;
+    background: var(--am-soft-bg);
+}
+
+.am-ext {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 4px;
+    background: var(--am-soft-bg);
+    color: var(--am-muted);
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.am-reason {
+    color: var(--am-muted);
+    font-size: 12px;
+}
+
+.am-bulk {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--am-space-1);
+    align-items: center;
+    margin: var(--am-space-2) 0;
+    padding: var(--am-space-2) var(--am-space-3);
+    border: 1px solid var(--am-border);
+    border-radius: var(--am-radius);
+    background: var(--am-soft-bg);
+}
+
+.am-bulk.is-pinned {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.am-bulk-count {
+    font-weight: 600;
+}
+
+.am-table-wrap {
+    overflow-x: auto;
+}
+
+.am-table td,
+.am-table th {
+    vertical-align: middle;
+}
+
+.am-table .am-check {
+    width: 24px;
+}
+
+.am-muted {
+    color: var(--am-muted);
+}
+
+.am-mono {
+    font-family: var(--code-font, monospace);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.am-tabs {
+    margin-bottom: var(--am-space-3);
+}
+
+.am-dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px var(--am-space-3);
+    margin: 0;
+}
+
+.am-dl dt {
+    color: var(--am-muted);
+}
+
+.am-dl dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.am-steps {
+    margin: 0 0 var(--am-space-4);
+    padding-inline-start: 20px;
+}
+
+.am-steps li {
+    margin-bottom: var(--am-space-1);
+}
+
+.am-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--am-space-1);
+}
+
+.visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+    .am-bars .am-bar-cell {
+        width: 30%;
+    }
+
+    .am-dl {
+        grid-template-columns: 1fr;
+    }
+}

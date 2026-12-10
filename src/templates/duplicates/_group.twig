@@ -1,0 +1,87 @@
+{% extends '_layouts/cp' %}
+
+{% set title = 'Duplicate group'|t('asset-monitor') %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'duplicates' %}
+{% set crumbs = [{label: 'Duplicates'|t('asset-monitor'), url: url('asset-monitor/duplicates')}] %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    <p class="am-mono">SHA-256 {{ hash }}</p>
+    <div class="am-cards">
+        {{ m.card(group.members|length|number, 'Copies'|t('asset-monitor')) }}
+        {{ m.card(amSize(group.size), 'Size of each'|t('asset-monitor')) }}
+        {{ m.card(amSize(group.savings), 'Potential savings'|t('asset-monitor')) }}
+    </div>
+
+    {% if preview %}
+        <div class="am-panel">
+            <h2>{{ 'Dry run'|t('asset-monitor') }}</h2>
+            <p>{{ 'Nothing has changed yet. {eligible, number} of {total, number} duplicates can have their references pointed at the copy kept.'|t('asset-monitor', {eligible: preview.eligible, total: preview.items|length}) }}</p>
+            <table class="data fullwidth">
+                <thead><tr><th scope="col">{{ 'Duplicate'|t('asset-monitor') }}</th><th scope="col">{{ 'Result'|t('asset-monitor') }}</th><th scope="col">{{ 'What would change'|t('asset-monitor') }}</th></tr></thead>
+                <tbody>
+                    {% for item in preview.items %}
+                        <tr>
+                            <td>{{ item.filename }}</td>
+                            <td>{{ item.result == 'eligible' ? 'Can be consolidated'|t('asset-monitor') : 'Blocked'|t('asset-monitor') }}
+                                {% if item.reasons|length %}<ul class="bullets">{% for reason in item.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
+                                {% for note in item.notes ?? [] %}<p class="am-muted smalltext">{{ note }}</p>{% endfor %}</td>
+                            <td>
+                                {% for change in item.changes %}<div>{{ change.title }} — {{ change.field }}</div>{% else %}<span class="am-muted">{{ 'No relation to change.'|t('asset-monitor') }}</span>{% endfor %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% if preview.eligible > 0 %}
+                <form method="post">
+                    {{ csrfInput() }}
+                    {{ actionInput('asset-monitor/duplicates/consolidate') }}
+                    {{ hiddenInput('operationId', preview.id) }}
+                    {{ hiddenInput('token', preview.token) }}
+                    <p class="am-muted">{{ 'Each piece of content is saved through Craft, so its validation applies and entries get a revision you can revert to. Drafts and revisions are never changed.'|t('asset-monitor') }}</p>
+                    <button type="submit" class="btn submit" data-am-confirm="{{ 'Point these references at the copy kept?'|t('asset-monitor') }}">{{ 'Consolidate'|t('asset-monitor') }}</button>
+                </form>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <form method="post">
+        {{ csrfInput() }}
+        {{ actionInput('asset-monitor/duplicates/preview') }}
+        {{ hiddenInput('hash', hash) }}
+        <table class="data fullwidth am-table">
+            <caption class="visually-hidden">{{ 'Copies'|t('asset-monitor') }}</caption>
+            <thead><tr>
+                <th scope="col">{{ 'Keep'|t('asset-monitor') }}</th>
+                <th scope="col">{{ 'Replace'|t('asset-monitor') }}</th>
+                <th scope="col"><span class="visually-hidden">{{ 'Preview'|t('asset-monitor') }}</span></th>
+                <th scope="col">{{ 'File'|t('asset-monitor') }}</th>
+                <th scope="col">{{ 'Volume / folder'|t('asset-monitor') }}</th>
+                <th scope="col">{{ 'Usage'|t('asset-monitor') }}</th>
+                <th scope="col">{{ 'Protected'|t('asset-monitor') }}</th>
+                <th scope="col">{{ 'Uploaded'|t('asset-monitor') }}</th>
+            </tr></thead>
+            <tbody>
+                {% for member in group.members %}
+                    <tr>
+                        <td><input type="radio" name="primaryId" value="{{ member.assetId }}" {{ member.assetId == group.primaryId ? 'checked' }} aria-label="{{ 'Keep {file}'|t('asset-monitor', {file: member.asset.filename}) }}"></td>
+                        <td><input type="checkbox" name="duplicateIds[]" value="{{ member.assetId }}" {{ member.assetId != group.primaryId ? 'checked' }} aria-label="{{ 'Replace {file}'|t('asset-monitor', {file: member.asset.filename}) }}"></td>
+                        <td>{{ m.thumb(member.asset) }}</td>
+                        <td><a href="{{ url('asset-monitor/assets/' ~ member.assetId) }}">{{ member.asset.filename }}</a>{% if member.assetId == group.primaryId %} <span class="am-flag">{{ 'Suggested to keep'|t('asset-monitor') }}</span>{% endif %}</td>
+                        <td>{{ member.asset.volume.name }} <span class="am-muted smalltext">/{{ member.asset.folderPath }}</span></td>
+                        <td>{{ '{count, number} references'|t('asset-monitor', {count: member.liveUsageCount}) }}</td>
+                        <td>{{ member.isProtected ? 'Yes'|t('asset-monitor') : 'No'|t('asset-monitor') }}</td>
+                        <td class="nowrap">{{ member.asset.dateCreated|date('short') }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="am-muted smalltext">{{ 'The suggestion keeps a protected copy first, then the most used, then the oldest.'|t('asset-monitor') }}</p>
+        {% if canConsolidate %}
+            <button type="submit" class="btn">{{ 'Dry run consolidation'|t('asset-monitor') }}</button>
+        {% endif %}
+    </form>
+{% endblock %}

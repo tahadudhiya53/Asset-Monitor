@@ -1,0 +1,74 @@
+{% extends '_layouts/cp' %}
+
+{% set title = 'Asset Usage'|t('asset-monitor') %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'usage' %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+
+{% block actionButton %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {% if canExport %}<a class="btn" href="{{ actionUrl('asset-monitor/usage/export', amParams(filters)) }}">{{ 'Export CSV'|t('asset-monitor') }}</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    <p class="am-muted">{{ 'Every reference the checks found. High confidence: recorded by Craft. Medium: a URL or path that leads to exactly this asset. Low: a matching file name or a wildcard query — it never counts as use, but it keeps the asset from cleanup.'|t('asset-monitor') }}</p>
+
+    <div class="am-cards">
+        {% for type, count in counts %}
+            {{ m.card(count|number, (type == 'relation' ? 'Relation fields' : type == 'content' ? 'Field content' : type == 'user-photo' ? 'User photos' : type == 'template' ? 'Templates and source files' : type == 'frontend' ? 'Website pages' : 'Other detectors')|t('asset-monitor'), url('asset-monitor/usage', {sourceType: type})) }}
+        {% endfor %}
+    </div>
+
+    <form method="get" action="{{ url('asset-monitor/usage') }}" class="am-filters" data-am-filters role="search">
+        <div class="field">
+            <label for="am-search">{{ 'Search'|t('asset-monitor') }}</label>
+            <input type="search" id="am-search" class="text" name="search" value="{{ filters.search ?? '' }}" placeholder="{{ 'File, field or template'|t('asset-monitor') }}">
+        </div>
+        <div class="field">
+            <label for="am-type">{{ 'Source'|t('asset-monitor') }}</label>
+            <div class="select"><select id="am-type" name="sourceType">
+                <option value="">{{ 'All'|t('asset-monitor') }}</option>
+                {% for value, label in {relation: 'Relation fields', content: 'Field content', 'user-photo': 'User photos', template: 'Templates and source files', frontend: 'Website pages', custom: 'Other detectors'} %}
+                    <option value="{{ value }}" {{ (filters.sourceType ?? null) == value ? 'selected' }}>{{ label|t('asset-monitor') }}</option>
+                {% endfor %}
+            </select></div>
+        </div>
+        <div class="field">
+            <label for="am-state">{{ 'Content'|t('asset-monitor') }}</label>
+            <div class="select"><select id="am-state" name="sourceState">
+                <option value="">{{ 'All'|t('asset-monitor') }}</option>
+                {% for value, label in {live: 'Current content', draft: 'Draft', revision: 'Revision', trashed: 'In the trash'} %}
+                    <option value="{{ value }}" {{ (filters.sourceState ?? null) == value ? 'selected' }}>{{ label|t('asset-monitor') }}</option>
+                {% endfor %}
+            </select></div>
+        </div>
+        <div class="field">
+            <label for="am-confidence">{{ 'Confidence'|t('asset-monitor') }}</label>
+            <div class="select"><select id="am-confidence" name="confidence">
+                <option value="">{{ 'All'|t('asset-monitor') }}</option>
+                {% for value, label in {high: 'High', medium: 'Medium', low: 'Low'} %}
+                    <option value="{{ value }}" {{ (filters.confidence ?? null) == value ? 'selected' }}>{{ label|t('asset-monitor') }}</option>
+                {% endfor %}
+            </select></div>
+        </div>
+        {% if sites|length > 1 %}
+            <div class="field">
+                <label for="am-site">{{ 'Site'|t('asset-monitor') }}</label>
+                <div class="select"><select id="am-site" name="siteId">
+                    <option value="">{{ 'All'|t('asset-monitor') }}</option>
+                    {% for site in sites %}<option value="{{ site.id }}" {{ (filters.siteId ?? null) == site.id ? 'selected' }}>{{ site.name }}</option>{% endfor %}
+                </select></div>
+            </div>
+        {% endif %}
+        <button type="submit" class="btn">{{ 'Filter'|t('asset-monitor') }}</button>
+        <a class="btn" href="{{ url('asset-monitor/usage') }}">{{ 'Clear'|t('asset-monitor') }}</a>
+    </form>
+
+    {% if rows|length %}
+        {% include 'asset-monitor/usage/_rows' with {rows: rows, showAsset: true} %}
+        {{ m.pagination(pageInfo, 'asset-monitor/usage', filters) }}
+    {% else %}
+        {{ m.empty('No references match. Run a scan to find where assets are used.'|t('asset-monitor')) }}
+    {% endif %}
+{% endblock %}

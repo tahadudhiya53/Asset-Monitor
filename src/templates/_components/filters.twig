@@ -1,0 +1,130 @@
+{# Filters for an asset list. Variables: path, criteria, volumes, folders, extensions, kinds, sites, fixed (keys not to show). #}
+{% set fixed = fixed ?? [] %}
+<form method="get" action="{{ url(path) }}" class="am-filters" data-am-filters role="search" aria-label="{{ 'Filter assets'|t('asset-monitor') }}">
+    <div class="field">
+        <label for="am-search">{{ 'Search'|t('asset-monitor') }}</label>
+        <input type="search" id="am-search" class="text" name="search" value="{{ criteria.search ?? '' }}" placeholder="{{ 'File name, title or folder'|t('asset-monitor') }}">
+    </div>
+    <div class="field">
+        <label for="am-volume">{{ 'Volume'|t('asset-monitor') }}</label>
+        <div class="select"><select id="am-volume" name="volumeId">
+            <option value="">{{ 'All'|t('asset-monitor') }}</option>
+            {% for volume in volumes %}<option value="{{ volume.id }}" {{ (criteria.volumeId ?? null) == volume.id ? 'selected' }}>{{ volume.name }}</option>{% endfor %}
+        </select></div>
+    </div>
+    {% if folders|length %}
+        <div class="field">
+            <label for="am-folder">{{ 'Folder'|t('asset-monitor') }}</label>
+            <div class="select"><select id="am-folder" name="folderId">
+                <option value="">{{ 'All'|t('asset-monitor') }}</option>
+                {% for folder in folders %}<option value="{{ folder.id }}" {{ (criteria.folderId ?? null) == folder.id ? 'selected' }}>{{ folder.label }}</option>{% endfor %}
+            </select></div>
+        </div>
+    {% endif %}
+    <div class="field">
+        <label for="am-kind">{{ 'File type'|t('asset-monitor') }}</label>
+        <div class="select"><select id="am-kind" name="kind">
+            <option value="">{{ 'All'|t('asset-monitor') }}</option>
+            {% for key, kind in kinds %}<option value="{{ key }}" {{ (criteria.kind ?? null) == key ? 'selected' }}>{{ kind.label }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <div class="field">
+        <label for="am-extension">{{ 'Extension'|t('asset-monitor') }}</label>
+        <div class="select"><select id="am-extension" name="extension">
+            <option value="">{{ 'All'|t('asset-monitor') }}</option>
+            {% for extension in extensions %}<option value="{{ extension }}" {{ (criteria.extension ?? null) == extension ? 'selected' }}>.{{ extension }}</option>{% endfor %}
+        </select></div>
+    </div>
+    {% if 'usage' not in fixed %}
+        <div class="field">
+            <label for="am-usage">{{ 'Usage'|t('asset-monitor') }}</label>
+            <div class="select"><select id="am-usage" name="usage">
+                <option value="">{{ 'All'|t('asset-monitor') }}</option>
+                {% for status in usageStatuses %}<option value="{{ status.value }}" {{ (criteria.usage ?? null) == status.value ? 'selected' }}>{{ status.label() }}</option>{% endfor %}
+            </select></div>
+        </div>
+    {% endif %}
+    <div class="field">
+        <label for="am-health">{{ 'Health'|t('asset-monitor') }}</label>
+        <div class="select"><select id="am-health" name="health">
+            <option value="">{{ 'All'|t('asset-monitor') }}</option>
+            {% for value, label in {
+                missing: 'File missing'|t('asset-monitor'),
+                inaccessible: 'File can’t be reached'|t('asset-monitor'),
+                oversized: 'Oversized'|t('asset-monitor'),
+                empty: 'Empty file'|t('asset-monitor'),
+                unexpected: 'Unexpected extension'|t('asset-monitor'),
+                'hash-failed': 'Hash failed'|t('asset-monitor'),
+                stale: 'Needs rescan'|t('asset-monitor'),
+                recent: 'Recently uploaded'|t('asset-monitor'),
+                'not-scanned': 'Not scanned'|t('asset-monitor'),
+            } %}<option value="{{ value }}" {{ (criteria.health ?? null) == value ? 'selected' }}>{{ label }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <div class="field">
+        <label for="am-protected">{{ 'Protected'|t('asset-monitor') }}</label>
+        <div class="select"><select id="am-protected" name="protected">
+            <option value="">{{ 'All'|t('asset-monitor') }}</option>
+            <option value="yes" {{ (criteria.protected ?? null) == 'yes' ? 'selected' }}>{{ 'Protected'|t('asset-monitor') }}</option>
+            <option value="no" {{ (criteria.protected ?? null) == 'no' ? 'selected' }}>{{ 'Not protected'|t('asset-monitor') }}</option>
+        </select></div>
+    </div>
+    <div class="field">
+        <label for="am-duplicate">{{ 'Duplicates'|t('asset-monitor') }}</label>
+        <div class="select"><select id="am-duplicate" name="duplicate">
+            <option value="">{{ 'All'|t('asset-monitor') }}</option>
+            <option value="yes" {{ (criteria.duplicate ?? null) == 'yes' ? 'selected' }}>{{ 'Has duplicates'|t('asset-monitor') }}</option>
+            <option value="no" {{ (criteria.duplicate ?? null) == 'no' ? 'selected' }}>{{ 'No duplicates'|t('asset-monitor') }}</option>
+        </select></div>
+    </div>
+    {% if sites|length > 1 %}
+        <div class="field">
+            <label for="am-site">{{ 'Used in site'|t('asset-monitor') }}</label>
+            <div class="select"><select id="am-site" name="usedInSite">
+                <option value="">{{ 'Any'|t('asset-monitor') }}</option>
+                {% for site in sites %}<option value="{{ site.id }}" {{ (criteria.usedInSite ?? null) == site.id ? 'selected' }}>{{ site.name }}</option>{% endfor %}
+            </select></div>
+        </div>
+    {% endif %}
+    <div class="field">
+        <label for="am-size-min">{{ 'Min size (KB)'|t('asset-monitor') }}</label>
+        <input type="number" min="0" id="am-size-min" class="text" size="7" name="sizeMin" value="{{ criteria.sizeMin ?? '' }}">
+    </div>
+    <div class="field">
+        <label for="am-size-max">{{ 'Max size (KB)'|t('asset-monitor') }}</label>
+        <input type="number" min="0" id="am-size-max" class="text" size="7" name="sizeMax" value="{{ criteria.sizeMax ?? '' }}">
+    </div>
+    <div class="field">
+        <label for="am-created-from">{{ 'Uploaded from'|t('asset-monitor') }}</label>
+        <input type="date" id="am-created-from" class="text" name="createdFrom" value="{{ criteria.createdFrom is defined ? criteria.createdFrom|date('Y-m-d') }}">
+    </div>
+    <div class="field">
+        <label for="am-created-to">{{ 'Uploaded to'|t('asset-monitor') }}</label>
+        <input type="date" id="am-created-to" class="text" name="createdTo" value="{{ criteria.createdTo is defined ? criteria.createdTo|date('Y-m-d') }}">
+    </div>
+    <div class="field">
+        <label for="am-modified-from">{{ 'Modified from'|t('asset-monitor') }}</label>
+        <input type="date" id="am-modified-from" class="text" name="modifiedFrom" value="{{ criteria.modifiedFrom is defined ? criteria.modifiedFrom|date('Y-m-d') }}">
+    </div>
+    <div class="field">
+        <label for="am-modified-to">{{ 'Modified to'|t('asset-monitor') }}</label>
+        <input type="date" id="am-modified-to" class="text" name="modifiedTo" value="{{ criteria.modifiedTo is defined ? criteria.modifiedTo|date('Y-m-d') }}">
+    </div>
+    <div class="field">
+        <label for="am-sort">{{ 'Sort by'|t('asset-monitor') }}</label>
+        <div class="select"><select id="am-sort" name="sort">
+            {% for value, label in {filename: 'File name'|t('asset-monitor'), size: 'Size'|t('asset-monitor'), dateCreated: 'Uploaded'|t('asset-monitor'), dateModified: 'Modified'|t('asset-monitor'), usageCount: 'References'|t('asset-monitor'), dateScanned: 'Last scanned'|t('asset-monitor'), kind: 'File type'|t('asset-monitor')} %}
+                <option value="{{ value }}" {{ (criteria.sort ?? 'filename') == value ? 'selected' }}>{{ label }}</option>
+            {% endfor %}
+        </select></div>
+    </div>
+    <div class="field">
+        <label for="am-dir">{{ 'Order'|t('asset-monitor') }}</label>
+        <div class="select"><select id="am-dir" name="dir">
+            <option value="asc" {{ (criteria.dir ?? 'asc') == 'asc' ? 'selected' }}>{{ 'Ascending'|t('asset-monitor') }}</option>
+            <option value="desc" {{ (criteria.dir ?? 'asc') == 'desc' ? 'selected' }}>{{ 'Descending'|t('asset-monitor') }}</option>
+        </select></div>
+    </div>
+    <button type="submit" class="btn">{{ 'Filter'|t('asset-monitor') }}</button>
+    <a class="btn" href="{{ url(path) }}">{{ 'Clear'|t('asset-monitor') }}</a>
+</form>

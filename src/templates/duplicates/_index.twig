@@ -1,0 +1,60 @@
+{% extends '_layouts/cp' %}
+
+{% set title = 'Duplicates'|t('asset-monitor') %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'duplicates' %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+
+{% block actionButton %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {% if canExport %}<a class="btn" href="{{ actionUrl('asset-monitor/duplicates/export') }}">{{ 'Export CSV'|t('asset-monitor') }}</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    <p class="am-muted">{{ 'Files with exactly the same content (SHA-256), whatever their names, folders or volumes. Only files that share their size with another are hashed. Nothing is deleted here: keep one copy, point references at it, then clean up the rest from Unused Assets.'|t('asset-monitor') }}</p>
+    {% if not settings.hashDuplicates %}
+        <div class="am-notice"><p>{{ 'Duplicate detection is turned off in the settings.'|t('asset-monitor') }}</p></div>
+    {% endif %}
+
+    <div class="am-cards">
+        {{ m.card(pageInfo.total|number, 'Groups'|t('asset-monitor')) }}
+        {{ m.card(amSize(totalSavings), 'Potential savings'|t('asset-monitor'), null, 'Keeping one copy of each'|t('asset-monitor')) }}
+    </div>
+
+    <form method="get" action="{{ url('asset-monitor/duplicates') }}" class="am-filters" data-am-filters>
+        <div class="field">
+            <label for="am-volume">{{ 'Volume'|t('asset-monitor') }}</label>
+            <div class="select"><select id="am-volume" name="volumeId">
+                <option value="">{{ 'All'|t('asset-monitor') }}</option>
+                {% for volume in volumes %}<option value="{{ volume.id }}" {{ volumeId == volume.id ? 'selected' }}>{{ volume.name }}</option>{% endfor %}
+            </select></div>
+        </div>
+        <button type="submit" class="btn">{{ 'Filter'|t('asset-monitor') }}</button>
+    </form>
+
+    {% for group in groups %}
+        <div class="am-panel">
+            <h3><a href="{{ url('asset-monitor/duplicates/' ~ group.contentHash) }}">{{ '{count, number} copies of {size}'|t('asset-monitor', {count: group.members|length, size: amSize(group.size)}) }}</a>
+                <span class="am-muted smalltext">— {{ 'could save {size}'|t('asset-monitor', {size: amSize(group.savings)}) }}</span></h3>
+            <table class="data fullwidth am-table">
+                <thead><tr><th scope="col"><span class="visually-hidden">{{ 'Preview'|t('asset-monitor') }}</span></th><th scope="col">{{ 'File'|t('asset-monitor') }}</th><th scope="col">{{ 'Volume / folder'|t('asset-monitor') }}</th><th scope="col">{{ 'References'|t('asset-monitor') }}</th><th scope="col">{{ 'Protected'|t('asset-monitor') }}</th><th scope="col">{{ 'Suggestion'|t('asset-monitor') }}</th></tr></thead>
+                <tbody>
+                    {% for member in group.members %}
+                        <tr>
+                            <td>{{ m.thumb(member.asset) }}</td>
+                            <td><a href="{{ url('asset-monitor/assets/' ~ member.assetId) }}">{{ member.asset.filename }}</a></td>
+                            <td>{{ member.asset.volume.name }} <span class="am-muted smalltext">/{{ member.asset.folderPath }}</span></td>
+                            <td>{{ member.liveUsageCount|number }}</td>
+                            <td>{{ member.isProtected ? 'Yes'|t('asset-monitor') : 'No'|t('asset-monitor') }}</td>
+                            <td>{% if member.assetId == group.primaryId %}<strong>{{ 'Keep'|t('asset-monitor') }}</strong>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ m.empty('No duplicates found. Duplicates are found by full scans.'|t('asset-monitor')) }}
+    {% endfor %}
+    {{ m.pagination(pageInfo, 'asset-monitor/duplicates', {volumeId: volumeId}) }}
+{% endblock %}
