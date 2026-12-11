@@ -5,6 +5,7 @@ namespace Tahadudhiya\AssetMonitor\controllers;
 use Craft;
 use Tahadudhiya\AssetMonitor\AssetMonitor;
 use Tahadudhiya\AssetMonitor\models\Settings;
+use Tahadudhiya\AssetMonitor\services\Navigation;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
@@ -29,7 +30,8 @@ class SettingsController extends BaseController
 
     protected function permissions(): array
     {
-        return ['index' => AssetMonitor::PERMISSION_SETTINGS, 'save' => AssetMonitor::PERMISSION_SETTINGS];
+        // Each tab checks its own permission (protection rules need a different one).
+        return ['index' => [], 'save' => AssetMonitor::PERMISSION_SETTINGS];
     }
 
     protected function postActions(): array
@@ -40,10 +42,26 @@ class SettingsController extends BaseController
     public function actionIndex(?Settings $settings = null): Response
     {
         $plugin = $this->plugin();
+        $user = $this->user();
+        $navigation = $plugin->getNavigation();
+        $tab = $navigation->currentTab(Navigation::SETTINGS, $this->queryChoice('tab', array_keys($navigation->sections()[Navigation::SETTINGS]['tabs'])), $user)
+            ?? throw new ForbiddenHttpException();
+        $common = ['tab' => $tab, 'tabs' => $navigation->tabs(Navigation::SETTINGS, $user)];
+
+        if ($tab === 'protection') {
+            $this->requirePermission(AssetMonitor::PERMISSION_PROTECT);
+            $type = $this->queryChoice('type', array_map(static fn(\Tahadudhiya\AssetMonitor\enums\ProtectionType $t): string => $t->value, \Tahadudhiya\AssetMonitor\enums\ProtectionType::cases()));
+
+            return $this->renderTemplate('asset-monitor/settings/_protection', $common + $plugin->getPageData()->protectionRules($user, $type, (int)$this->queryInt('page', 1), $plugin->getSettings()->pageSize) + [
+                'volumes' => $this->viewableVolumes(),
+            ]);
+        }
+
+        $this->requirePermission(AssetMonitor::PERMISSION_SETTINGS);
         $settings ??= $plugin->getSettings();
         $general = Craft::$app->getConfig()->getGeneral();
 
-        return $this->renderTemplate('asset-monitor/settings/_index', [
+        return $this->renderTemplate('asset-monitor/settings/_index', $common + [
             'settings' => $settings,
             'readOnly' => !$general->allowAdminChanges,
             'overrides' => array_keys(Craft::$app->getConfig()->getConfigFromFile('asset-monitor')),

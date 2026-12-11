@@ -5,13 +5,16 @@ namespace Tahadudhiya\AssetMonitor\controllers;
 use Craft;
 use Tahadudhiya\AssetMonitor\AssetMonitor;
 use Tahadudhiya\AssetMonitor\enums\OperationType;
+use Tahadudhiya\AssetMonitor\enums\RecycleStatus;
 use Tahadudhiya\AssetMonitor\errors\CleanupException;
+use Tahadudhiya\AssetMonitor\services\Navigation;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * Reviewing a cleanup dry run and confirming it. The dry run is made by the list pages' bulk bar
+ * Cleanup: potentially unused assets (the only place a cleanup starts), the recycle bin, and
+ * reviewing and confirming a dry run. The dry run is made by the list pages' bulk bar
  * (assets) or the issues page (unindexed files); this page shows every item's eligibility and the
  * reasons, and confirming queues the work.
  */
@@ -20,6 +23,7 @@ class CleanupController extends BaseController
     protected function permissions(): array
     {
         return [
+            'index' => AssetMonitor::PERMISSION_ASSETS,
             'review' => AssetMonitor::PERMISSION_RECYCLE,
             'confirm' => AssetMonitor::PERMISSION_RECYCLE,
             'status' => AssetMonitor::PERMISSION_RECYCLE,
@@ -29,6 +33,42 @@ class CleanupController extends BaseController
     protected function postActions(): array
     {
         return ['confirm'];
+    }
+
+    public function actionIndex(): Response
+    {
+        $user = $this->user();
+        $plugin = $this->plugin();
+        $navigation = $plugin->getNavigation();
+        $tab = $navigation->currentTab(Navigation::CLEANUP, $this->queryChoice('tab', ['unused', 'bin']), $user) ?? 'unused';
+        $counts = $plugin->getPageData()->viewCounts($user);
+        $tabs = $navigation->tabs(Navigation::CLEANUP, $user);
+        $tabs['unused']['label'] .= ' (' . Craft::$app->getFormatter()->asInteger($counts['unused']) . ')';
+        $variables = [
+            'tab' => $tab,
+            'tabs' => $tabs,
+            'settings' => $plugin->getSettings(),
+            'canRestore' => $this->can(AssetMonitor::PERMISSION_RESTORE),
+            'canPurge' => $this->can(AssetMonitor::PERMISSION_PURGE),
+            'canDownload' => $this->can(AssetMonitor::PERMISSION_DOWNLOAD_BACKUPS),
+        ];
+
+        if ($tab === 'bin') {
+            $search = $this->request->getQueryParam('search');
+            $filters = [
+                'status' => $this->queryChoice('status', array_map(static fn(RecycleStatus $s): string => $s->value, RecycleStatus::cases())),
+                'volumeId' => $this->queryInt('volumeId'),
+                'search' => is_string($search) && mb_strlen($search) <= 255 ? trim($search) : null,
+            ];
+
+            return $this->renderTemplate('asset-monitor/cleanup/_index', $variables + $plugin->getPageData()->recycleBin($user, $filters, (int)$this->queryInt('page', 1), $plugin->getSettings()->pageSize) + [
+                'volumes' => $this->viewableVolumes(),
+            ]);
+        }
+
+        $criteria = $this->criteria(['tab' => null]);
+
+        return $this->renderTemplate('asset-monitor/cleanup/_index', $variables + $this->listVariables($criteria) + $plugin->getPageData()->unused($user, $criteria));
     }
 
     public function actionReview(int $operationId): Response

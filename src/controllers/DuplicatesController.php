@@ -4,20 +4,17 @@ namespace Tahadudhiya\AssetMonitor\controllers;
 
 use Craft;
 use Tahadudhiya\AssetMonitor\AssetMonitor;
-use Tahadudhiya\AssetMonitor\enums\ExportType;
 use Tahadudhiya\AssetMonitor\errors\CleanupException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-/** Duplicates: groups of identical files, one group's members, and consolidation. */
+/** One duplicate group and its consolidation. (The groups are listed in Assets → Duplicates.) */
 class DuplicatesController extends BaseController
 {
     protected function permissions(): array
     {
         return [
-            'index' => AssetMonitor::PERMISSION_DUPLICATES,
             'group' => AssetMonitor::PERMISSION_DUPLICATES,
-            'export' => [AssetMonitor::PERMISSION_DUPLICATES, AssetMonitor::PERMISSION_EXPORT],
             'preview' => [AssetMonitor::PERMISSION_DUPLICATES, AssetMonitor::PERMISSION_CONSOLIDATE],
             'consolidate' => [AssetMonitor::PERMISSION_DUPLICATES, AssetMonitor::PERMISSION_CONSOLIDATE],
         ];
@@ -26,31 +23,6 @@ class DuplicatesController extends BaseController
     protected function postActions(): array
     {
         return ['preview', 'consolidate'];
-    }
-
-    public function actionIndex(): Response
-    {
-        $user = $this->user();
-        $volumeId = $this->queryInt('volumeId');
-        $pageSize = $this->plugin()->getSettings()->pageSize;
-        $page = $this->queryInt('page', 1);
-        $query = $this->plugin()->getHashes()->groupsQuery($user, $volumeId);
-        $total = (int)(new \craft\db\Query())->from(['g' => $query])->count();
-        $groups = [];
-
-        foreach ((clone $query)->orderBy(['savings' => SORT_DESC, 'am.contentHash' => SORT_ASC])->offset(($page - 1) * $pageSize)->limit($pageSize)->all() as $row) {
-            $groups[] = $row + $this->plugin()->getHashes()->group((string)$row['contentHash'], $user);
-        }
-
-        return $this->renderTemplate('asset-monitor/duplicates/_index', [
-            'groups' => $groups,
-            'pageInfo' => $this->pageInfo($total, $page, $pageSize),
-            'volumeId' => $volumeId,
-            'volumes' => $this->viewableVolumes(),
-            'totalSavings' => $this->plugin()->getHashes()->totalSavings($user),
-            'settings' => $this->plugin()->getSettings(),
-            'canExport' => $this->can(AssetMonitor::PERMISSION_EXPORT),
-        ]);
     }
 
     public function actionGroup(string $hash): Response
@@ -85,7 +57,7 @@ class DuplicatesController extends BaseController
         } catch (CleanupException $exception) {
             $this->setFailFlash($exception->getMessage());
 
-            return $this->redirect('asset-monitor/duplicates/' . $hash);
+            return $this->redirect('asset-monitor/assets/duplicates/' . $hash);
         }
 
         return $this->renderTemplate('asset-monitor/duplicates/_group', [
@@ -103,17 +75,12 @@ class DuplicatesController extends BaseController
         } catch (CleanupException $exception) {
             $this->setFailFlash($exception->getMessage());
 
-            return $this->redirect('asset-monitor/duplicates');
+            return $this->redirect('asset-monitor/assets?view=duplicates');
         }
 
         $done = count(array_filter($items, static fn(array $item): bool => $item['result'] === 'success'));
         $this->setSuccessFlash(Craft::t('asset-monitor', 'References to {count, number} {count, plural, =1{duplicate} other{duplicates}} now point at the copy kept. Rescan them, then clean them up from Unused Assets.', ['count' => $done]));
 
         return $this->redirect('asset-monitor/history/operations/' . $this->bodyInt('operationId'));
-    }
-
-    public function actionExport(): Response
-    {
-        return $this->exportResponse(ExportType::DUPLICATES, []);
     }
 }

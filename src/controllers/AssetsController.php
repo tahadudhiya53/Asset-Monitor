@@ -13,11 +13,16 @@ use Tahadudhiya\AssetMonitor\enums\UsageStatus;
 use Tahadudhiya\AssetMonitor\errors\ScanInProgressException;
 use Tahadudhiya\AssetMonitor\records\AssetRecord;
 use Tahadudhiya\AssetMonitor\records\ScanRecord;
+use Tahadudhiya\AssetMonitor\services\Navigation;
+use Tahadudhiya\AssetMonitor\services\PageData;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-/** All Assets, the asset page, and the bulk actions on assets. */
+/**
+ * Assets: one list with views (by usage status, duplicates, issues, protected), the asset page
+ * (the only place usage evidence is shown), and the bulk actions on selected assets.
+ */
 class AssetsController extends BaseController
 {
     protected function permissions(): array
@@ -26,7 +31,6 @@ class AssetsController extends BaseController
             'index' => AssetMonitor::PERMISSION_ASSETS,
             'view' => AssetMonitor::PERMISSION_ASSETS,
             'bulk' => AssetMonitor::PERMISSION_ASSETS,
-            'export' => [AssetMonitor::PERMISSION_ASSETS, AssetMonitor::PERMISSION_EXPORT],
         ];
     }
 
@@ -37,12 +41,64 @@ class AssetsController extends BaseController
 
     public function actionIndex(): Response
     {
-        $criteria = $this->criteria();
         $user = $this->user();
+        $navigation = $this->plugin()->getNavigation();
+        $pages = $this->plugin()->getPageData();
+        $view = $navigation->currentTab(Navigation::ASSETS, $this->queryChoice('view', array_keys($navigation->sections()[Navigation::ASSETS]['tabs'])), $user) ?? 'all';
+        $pageSize = $this->plugin()->getSettings()->pageSize;
+        $page = (int)$this->queryInt('page', 1);
+        $variables = [
+            'assetView' => $view, // Not 'view': that would hide Craft's own view object in templates.
+            'tabs' => $this->tabsWithCounts($navigation->tabs(Navigation::ASSETS, $user), $pages->viewCounts($user)),
+        ];
 
-        return $this->renderTemplate('asset-monitor/assets/_index', $this->listVariables($criteria) + [
-            'page' => $this->plugin()->getAssetList()->page($criteria, $user),
+        if ($view === 'duplicates') {
+            $volumeId = $this->queryInt('volumeId');
+
+            return $this->renderTemplate('asset-monitor/assets/_index', $variables + $pages->duplicates($user, $volumeId, $page, $pageSize) + [
+                'volumeId' => $volumeId,
+                'volumes' => $this->viewableVolumes(),
+            ]);
+        }
+
+        if ($view === 'issues') {
+            $issue = $this->queryChoice('issue', PageData::ISSUE_VIEWS, 'missing');
+            $criteria = $this->criteria(['view' => null, 'issue' => null]);
+
+            return $this->renderTemplate('asset-monitor/assets/_index', $variables + $this->listVariables($criteria) + $pages->issues($issue, $user, $criteria, $page, $pageSize) + [
+                'canKeep' => $this->can(AssetMonitor::PERMISSION_PROTECT),
+                'canRecycle' => $this->can(AssetMonitor::PERMISSION_RECYCLE) && $this->plugin()->getSettings()->cleanupEnabled,
+            ]);
+        }
+
+        $criteria = $this->criteria(['view' => null]);
+        $query = $criteria + ['statuses' => PageData::STATUS_VIEWS[$view] ?? []];
+
+        if ($view === 'protected') {
+            $query['protected'] = 'yes';
+        }
+
+        return $this->renderTemplate('asset-monitor/assets/_index', $variables + $this->listVariables($criteria) + [
+            'page' => $this->plugin()->getAssetList()->page($query, $user),
         ]);
+    }
+
+    /**
+     * Tab labels with how many assets each holds.
+     *
+     * @param array<string, array{label: string, url: string}> $tabs
+     * @param array<string, int> $counts
+     * @return array<string, array{label: string, url: string}>
+     */
+    private function tabsWithCounts(array $tabs, array $counts): array
+    {
+        foreach ($tabs as $key => &$tab) {
+            if (isset($counts[$key])) {
+                $tab['label'] .= ' (' . Craft::$app->getFormatter()->asInteger($counts[$key]) . ')';
+            }
+        }
+
+        return $tabs;
     }
 
     public function actionView(int $assetId): Response
@@ -158,15 +214,5 @@ class AssetsController extends BaseController
 
                 return $this->redirect('asset-monitor/cleanup/' . $preview['id']);
         }
-    }
-
-    /** CSV of the list as filtered: at once when small, otherwise prepared in the queue. */
-    public function actionExport(): Response
-    {
-        $type = ExportType::from((string)$this->queryChoice('type', array_map(static fn(ExportType $t): string => $t->value, ExportType::csvTypes()), ExportType::INVENTORY->value));
-        $criteria = $this->criteria();
-        unset($criteria['page'], $criteria['sort'], $criteria['dir']);
-
-        return $this->exportResponse($type, $criteria);
     }
 }

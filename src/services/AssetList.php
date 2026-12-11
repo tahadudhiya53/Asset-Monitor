@@ -150,6 +150,14 @@ class AssetList extends Component
             }
         }
 
+        // Several statuses at once (set by a view, never read from the request).
+        if (!empty($criteria['statuses'])) {
+            $values = array_map(static fn(UsageStatus $s): string => $s->value, $criteria['statuses']);
+            in_array(UsageStatus::NOT_SCANNED->value, $values, true)
+                ? $query->andWhere(['or', ['am.usageStatus' => null], ['am.usageStatus' => $values]])
+                : $query->andWhere(['am.usageStatus' => $values]);
+        }
+
         if (isset($criteria['usage'])) {
             $criteria['usage'] === UsageStatus::NOT_SCANNED->value
                 ? $query->andWhere(['or', ['am.usageStatus' => null], ['am.usageStatus' => UsageStatus::NOT_SCANNED->value]])

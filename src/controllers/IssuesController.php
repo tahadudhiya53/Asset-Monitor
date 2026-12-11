@@ -4,7 +4,6 @@ namespace Tahadudhiya\AssetMonitor\controllers;
 
 use Craft;
 use Tahadudhiya\AssetMonitor\AssetMonitor;
-use Tahadudhiya\AssetMonitor\enums\ExportType;
 use Tahadudhiya\AssetMonitor\enums\IssueStatus;
 use Tahadudhiya\AssetMonitor\enums\IssueType;
 use Tahadudhiya\AssetMonitor\errors\CleanupException;
@@ -12,18 +11,14 @@ use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
 /**
- * Asset Issues: missing files, unindexed files, oversized assets and other problems. Nothing is
- * changed automatically; unindexed files can be kept, or moved to the recycle bin after a dry run.
+ * Actions on unindexed files (listed in Assets → Issues): keep them, or move them to the recycle
+ * bin after a dry run. Nothing is changed automatically.
  */
 class IssuesController extends BaseController
 {
-    public const TABS = ['missing', 'unindexed', 'oversized', 'other'];
-
     protected function permissions(): array
     {
         return [
-            'index' => AssetMonitor::PERMISSION_ISSUES,
-            'export' => [AssetMonitor::PERMISSION_ISSUES, AssetMonitor::PERMISSION_EXPORT],
             'keep' => [AssetMonitor::PERMISSION_ISSUES, AssetMonitor::PERMISSION_PROTECT],
             'unkeep' => [AssetMonitor::PERMISSION_ISSUES, AssetMonitor::PERMISSION_PROTECT],
             'unindexed-preview' => [AssetMonitor::PERMISSION_ISSUES, AssetMonitor::PERMISSION_RECYCLE],
@@ -34,56 +29,6 @@ class IssuesController extends BaseController
     protected function postActions(): array
     {
         return ['keep', 'unkeep', 'unindexed-preview', 'unindexed-run'];
-    }
-
-    public function actionIndex(): Response
-    {
-        $tab = $this->queryChoice('tab', self::TABS, 'missing');
-        $user = $this->user();
-        $plugin = $this->plugin();
-        $pageSize = $plugin->getSettings()->pageSize;
-        $variables = ['tab' => $tab, 'issueCounts' => $plugin->getIssues()->counts($user), 'totals' => $plugin->getStorage()->totals($user)];
-
-        if ($tab === 'unindexed') {
-            $page = $this->queryInt('page', 1);
-            $query = $plugin->getIssues()->query(IssueType::UNINDEXED, $user);
-            $total = (int)(clone $query)->count();
-            $variables += [
-                'files' => $query->orderBy(['issues.size' => SORT_DESC, 'issues.id' => SORT_ASC])->offset(($page - 1) * $pageSize)->limit($pageSize)->all(),
-                'pageInfo' => $this->pageInfo($total, $page, $pageSize),
-                'canKeep' => $this->can(AssetMonitor::PERMISSION_PROTECT),
-                'canRecycle' => $this->can(AssetMonitor::PERMISSION_RECYCLE) && $plugin->getSettings()->cleanupEnabled,
-                'storageErrors' => $plugin->getIssues()->query(IssueType::STORAGE_ERROR, $user)->limit(50)->all(),
-            ];
-        } elseif ($tab === 'other') {
-            $variables += [
-                'unresolved' => $plugin->getIssues()->query(IssueType::UNRESOLVED_REFERENCE, $user)->orderBy(['issues.dateUpdated' => SORT_DESC])->limit(200)->all(),
-                'empty' => $plugin->getAssetList()->page(['health' => 'empty'], $user, 50),
-                'unexpected' => $plugin->getAssetList()->page(['health' => 'unexpected'], $user, 50),
-                'inaccessible' => $plugin->getAssetList()->page(['health' => 'inaccessible'], $user, 50),
-                'hashFailed' => $plugin->getAssetList()->page(['health' => 'hash-failed'], $user, 50),
-            ];
-        } else {
-            $criteria = $this->criteria(['health' => $tab, 'sort' => $tab === 'oversized' ? 'size' : 'filename']);
-            $variables += [
-                'criteria' => $criteria,
-                'page' => $plugin->getAssetList()->page($criteria, $user),
-                'thresholds' => $plugin->getSettings()->oversizedThresholds,
-            ];
-        }
-
-        return $this->renderTemplate('asset-monitor/issues/_index', $variables + ['canExport' => $this->can(AssetMonitor::PERMISSION_EXPORT)]);
-    }
-
-    public function actionExport(): Response
-    {
-        $type = match ($this->queryChoice('tab', self::TABS, 'missing')) {
-            'unindexed' => ExportType::UNINDEXED,
-            'oversized' => ExportType::OVERSIZED,
-            default => ExportType::MISSING,
-        };
-
-        return $this->exportResponse($type, []);
     }
 
     /** Marks unindexed files to keep: they stay listed, but can't be cleaned up. */
@@ -112,7 +57,7 @@ class IssuesController extends BaseController
         $this->plugin()->getAuditLog()->log($status === IssueStatus::PROTECTED ? 'protection.added' : 'protection.removed', 'success', Craft::t('asset-monitor', '{count, number} unindexed files marked: {status}.', ['count' => count($visible), 'status' => $status->label()]), ['issueIds' => $visible]);
         $this->setSuccessFlash(Craft::t('asset-monitor', 'Saved.'));
 
-        return $this->redirect('asset-monitor/issues?tab=unindexed');
+        return $this->redirect('asset-monitor/assets?view=issues&issue=unindexed');
     }
 
     public function actionUnindexedPreview(): Response
@@ -122,7 +67,7 @@ class IssuesController extends BaseController
         } catch (CleanupException $exception) {
             $this->setFailFlash($exception->getMessage());
 
-            return $this->redirect('asset-monitor/issues?tab=unindexed');
+            return $this->redirect('asset-monitor/assets?view=issues&issue=unindexed');
         }
 
         if (Craft::$app->has('session')) {

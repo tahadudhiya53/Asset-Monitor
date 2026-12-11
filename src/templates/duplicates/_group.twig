@@ -2,8 +2,8 @@
 
 {% set title = 'Duplicate group'|t('asset-monitor') %}
 {% set bodyClass = 'am-page' %}
-{% set selectedSubnavItem = 'duplicates' %}
-{% set crumbs = [{label: 'Duplicates'|t('asset-monitor'), url: url('asset-monitor/duplicates')}] %}
+{% set selectedSubnavItem = 'assets' %}
+{% set crumbs = [{label: 'Assets'|t('asset-monitor'), url: url('asset-monitor/assets')}, {label: 'Duplicates'|t('asset-monitor'), url: url('asset-monitor/assets', {view: 'duplicates'})}] %}
 {% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
 
 {% block content %}

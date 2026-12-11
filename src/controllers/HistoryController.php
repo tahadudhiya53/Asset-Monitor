@@ -8,12 +8,13 @@ use Tahadudhiya\AssetMonitor\enums\OperationStatus;
 use Tahadudhiya\AssetMonitor\enums\OperationType;
 use Tahadudhiya\AssetMonitor\enums\ScanStatus;
 use Tahadudhiya\AssetMonitor\enums\ScanType;
+use Tahadudhiya\AssetMonitor\services\Navigation;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * History & Reports: scans, operations, the audit log and exports. Read-only: nothing here edits
- * or deletes a record.
+ * History: scans, cleanups and restores, the audit log, and reports (the one place every CSV
+ * export is made). Read-only: nothing here edits or deletes a record.
  */
 class HistoryController extends BaseController
 {
@@ -22,10 +23,10 @@ class HistoryController extends BaseController
     protected function permissions(): array
     {
         return [
-            'index' => AssetMonitor::PERMISSION_LOGS,
+            // Each tab checks its own permission (reports need only the export permission).
+            'index' => [],
             'scan' => AssetMonitor::PERMISSION_LOGS,
             'operation' => AssetMonitor::PERMISSION_LOGS,
-            'export' => [AssetMonitor::PERMISSION_LOGS, AssetMonitor::PERMISSION_EXPORT],
         ];
     }
 
@@ -54,18 +55,19 @@ class HistoryController extends BaseController
 
     public function actionIndex(): Response
     {
-        $tab = $this->queryChoice('tab', self::TABS, 'scans');
         $plugin = $this->plugin();
         $user = $this->user();
+        $navigation = $plugin->getNavigation();
+        $tab = $navigation->currentTab(Navigation::HISTORY, $this->queryChoice('tab', self::TABS), $user) ?? throw new \yii\web\ForbiddenHttpException();
         $filters = $this->filters();
         $pageSize = $plugin->getSettings()->pageSize;
         $page = (int)$this->queryInt('page', 1);
-        $variables = ['tab' => $tab, 'filters' => $filters, 'canExport' => $this->can(AssetMonitor::PERMISSION_EXPORT)];
+        $variables = ['tab' => $tab, 'tabs' => $navigation->tabs(Navigation::HISTORY, $user), 'filters' => $filters];
 
         if ($tab === 'reports') {
             return $this->renderTemplate('asset-monitor/history/_index', $variables + [
                 'exports' => $plugin->getExports()->forUser($user),
-                'exportTypes' => ExportType::csvTypes(),
+                'exportTypes' => ExportType::forUser($user),
                 'canSend' => $this->can(AssetMonitor::PERMISSION_SETTINGS),
             ]);
         }
@@ -117,21 +119,5 @@ class HistoryController extends BaseController
             'type' => OperationType::from((string)$operation['type']),
             'status' => OperationStatus::from((string)$operation['status']),
         ]);
-    }
-
-    public function actionExport(): Response
-    {
-        $type = match ($this->queryChoice('tab', self::TABS, 'scans')) {
-            'operations' => ExportType::CLEANUP_HISTORY,
-            'log' => ExportType::AUDIT_LOG,
-            default => ExportType::SCAN_HISTORY,
-        };
-
-        // The audit log covers every volume: only admins export it whole.
-        if ($type === ExportType::AUDIT_LOG) {
-            $this->requireAdmin(false);
-        }
-
-        return $this->exportResponse($type, array_filter($this->filters(), static fn(mixed $v): bool => $v !== null));
     }
 }

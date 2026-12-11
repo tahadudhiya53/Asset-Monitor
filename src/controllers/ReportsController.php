@@ -14,7 +14,6 @@ class ReportsController extends BaseController
     protected function permissions(): array
     {
         return [
-            'index' => AssetMonitor::PERMISSION_LOGS,
             'create' => AssetMonitor::PERMISSION_EXPORT,
             'download' => AssetMonitor::PERMISSION_EXPORT,
             'send' => AssetMonitor::PERMISSION_SETTINGS,
@@ -26,27 +25,15 @@ class ReportsController extends BaseController
         return ['create', 'send'];
     }
 
-    public function actionIndex(): Response
-    {
-        return $this->redirect('asset-monitor/history?tab=reports');
-    }
-
     /** A report, downloaded at once (small) or prepared in the queue (large, or when asked). */
     public function actionCreate(): Response
     {
         $type = ExportType::from($this->bodyChoice('type', array_map(static fn(ExportType $t): string => $t->value, ExportType::csvTypes())));
 
-        // Each report needs the permission of the page it comes from.
-        $this->requirePermission(match ($type) {
-            ExportType::DUPLICATES => AssetMonitor::PERMISSION_DUPLICATES,
-            ExportType::STORAGE => AssetMonitor::PERMISSION_STORAGE,
-            ExportType::USAGE => AssetMonitor::PERMISSION_USAGE,
-            ExportType::MISSING, ExportType::UNINDEXED, ExportType::OVERSIZED => AssetMonitor::PERMISSION_ISSUES,
-            ExportType::CLEANUP_HISTORY, ExportType::SCAN_HISTORY, ExportType::AUDIT_LOG => AssetMonitor::PERMISSION_LOGS,
-            default => AssetMonitor::PERMISSION_ASSETS,
-        });
+        // Each report needs the permission of the page it comes from (decided by the enum).
+        $this->requirePermission($type->permission());
 
-        if ($type === ExportType::AUDIT_LOG) {
+        if ($type->adminOnly()) {
             $this->requireAdmin(false);
         }
 

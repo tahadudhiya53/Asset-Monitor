@@ -22,12 +22,13 @@ Every file is named after what it tests, so the expected result is in its name.
 
 ## 0. Nothing has run yet
 
-- [ ] **Asset Monitor → Dashboard** shows *Get started* steps; every asset is *Not scanned*.
+- [ ] **Asset Monitor** opens the **Overview**: *Get started* steps; every asset is *Not scanned*. The sidebar shows five sections: Overview, Assets, Cleanup, History, Settings.
+- [ ] Old addresses redirect: `/admin/asset-monitor/unused` → Cleanup, `/admin/asset-monitor/duplicates` → Assets → Duplicates, `/admin/asset-monitor/storage` → Overview.
 - [ ] **Assets** (Craft's own index): the **Usage** column shows *Not scanned* everywhere.
 
 ## 1. First full scan
 
-Dashboard → **Full scan**. The progress bar moves through the phases; the page reloads when done.
+Overview → **Full scan**. The progress bar moves through the phases; the page reloads when done.
 
 Expected classification (verified on the seeded data):
 
@@ -59,17 +60,19 @@ Expected classification (verified on the seeded data):
 | | `oversized-photo.png`, `empty-file.txt`, `unexpected-extension.js`, `missing-file.jpg` | Health cases |
 | | `crawl-only.jpg` | Its URL is built at render time; only the crawl finds it |
 
-- [ ] Dashboard cards match these counts; charts show usage, types, volumes, cleanup opportunities.
-- [ ] **History & Reports → Scans** → the scan: 4 checks *Completed*, a dynamic query listed for *Archive* (`templates/index.twig:…`), 0 warnings.
+- [ ] Overview cards match these counts and each opens its list; charts show usage, types, volumes, cleanup opportunities.
+- [ ] The **Assets** tabs show the same counts: *Used*, *Drafts & revisions* (draft + revision only), *Uncertain*, *Protected*.
+- [ ] **History → Scans** → the scan: 4 checks *Completed*, a dynamic query listed for *Archive* (`templates/index.twig:…`), 0 warnings.
 - [ ] Craft's **Assets** index: Usage column shows *Used 2 times*, *Potentially unused*, *Draft only*…; hover shows the reason; click opens the asset in Asset Monitor. Open an asset: the sidebar has a **Usage** box.
 
 ## 2. Asset pages and usage evidence
 
-- [ ] **All Assets**: try every filter (volume, folder, type, extension, usage, health, protected, duplicates, *Used in site* = Deutsch → only `german-site-only.jpg`, sizes, dates), sorting, search, pagination (set *Items per page* to 10 in Settings).
+- [ ] **Assets → All**: try every filter (volume, folder, type, extension, *Used in site* = Deutsch → only `german-site-only.jpg`, sizes, dates), sorting, search, pagination (set *Items per page* to 10 in Settings). Switch tab: the filters reset to that tab; **Clear** keeps the tab.
 - [ ] Open `gallery-used-in-matrix-1.jpg`: evidence shows *Welcome page* — *in Gallery*, field *Images*, link to edit.
 - [ ] Open `company-logo.svg`: evidence shows `templates/_layout.twig:2`, *craft.assets().filename()*. Its preview is an icon, never the SVG itself.
 - [ ] Open `draft-only.jpg`: *Draft only*, evidence state *Draft*.
-- [ ] **Asset Usage**: filter by source (templates, content…), state (draft, revision), confidence (low → `mentioned-in-js.jpg`), site.
+- [ ] Open `mentioned-in-js.jpg`: evidence *low confidence*, file `web/js/site.js`.
+- [ ] Every reference across the library: **History → Reports & exports → Asset usage** CSV.
 
 ## 3. Website crawl
 
@@ -81,35 +84,37 @@ Run `ddev craft asset-monitor/scan/frontend --wait` (or start a full scan first,
 
 ## 4. Duplicates
 
-- [ ] **Duplicates**: one group of 3 copies (Images/heroes, Documents, Images/gallery), suggested to keep `duplicate-original.jpg` (it's used).
+- [ ] **Assets → Duplicates**: one group of 3 copies (Images/heroes, Documents, Images/gallery), suggested to keep `duplicate-original.jpg` (it's used).
 - [ ] Open the group → **Dry run consolidation** (keep `duplicate-original.jpg`): nothing references the copies, so nothing changes. Then relate `duplicate-third-copy.jpg` to an entry in Craft, rescan, dry run again: the entry is listed; **Consolidate** → the entry now uses `duplicate-original.jpg` (check the entry), the copy becomes potentially unused.
 
 ## 5. Storage
 
-- [ ] **Storage Analytics**: total ≈ 5.8 MB; by status adds up to the total; duplicates, protected, oversized shown apart; largest file `oversized-photo.png`; transforms measured (the `_thumbnail` folder).
-- [ ] The dashboard warns: storage is over the 5 MB warning set by the seed; an email arrives in Mailpit after a scan.
+- [ ] **Overview → Storage details** (open it): total ≈ 5.8 MB; by status adds up to the total; duplicates, protected, oversized shown apart; largest file `oversized-photo.png`; transforms measured (the `_thumbnail` folder).
+- [ ] The Overview warns: storage is over the 5 MB warning set by the seed; an email arrives in Mailpit after a scan.
 
 ## 6. Issues
 
-- [ ] **Missing files**: `missing-file.jpg`.
-- [ ] **Unindexed files**: `unindexed-stray-photo.jpg`, `old-exports/unindexed-old-export.pdf` — not `_thumbnail/…` or `.DS_Store`. **Keep** one; **Review cleanup…** the other → dry run → move → it appears in the Recycle Bin → **Restore** puts the file back.
+All under **Assets → Issues**, one button per kind with its count.
+
+- [ ] **File missing**: `missing-file.jpg`.
+- [ ] **Unindexed files**: `unindexed-stray-photo.jpg`, `old-exports/unindexed-old-export.pdf` — not `_thumbnail/…` or `.DS_Store`. **Keep** one; **Review cleanup…** the other → dry run → move → it appears in **Cleanup → Recycle bin** → **Restore** puts the file back.
 - [ ] **Oversized**: `oversized-photo.png` (over the 5 MB image limit).
-- [ ] **Other issues**: empty `empty-file.txt`, unexpected `unexpected-extension.js`, unresolved references `{asset:999999}` and `images/deleted-photo.jpg`.
+- [ ] **Empty file** `empty-file.txt`; **Unexpected extension** `unexpected-extension.js`; **Broken references** `{asset:999999}` and `images/deleted-photo.jpg`.
 
 ## 7. Protection
 
-- [ ] **Protected Assets** lists 3 rules: asset (`newsletter-header.jpg`, email), file name `brand-*`, folder `Documents / legal/`.
+- [ ] **Settings → Protection rules** lists 3 rules: asset (`newsletter-header.jpg`, email), file name `brand-*`, folder `Documents / legal/`.
 - [ ] Add an extension rule `pdf` → `unused-old-brochure.pdf` becomes protected (cleanup blocks it). Turn the rule off → it no longer blocks. Add one with an expiry date in the past → refused.
-- [ ] On an asset page: **Protect** with a reason, then **Unprotect**.
+- [ ] On an asset page: **Protect** with a reason, then **Unprotect**. **Assets → Protected** lists every protected asset.
 
 ## 8. Cleanup and the recycle bin (destructive: reset afterwards)
 
 Rescan first if the last scan is older than 24 hours.
 
-- [ ] **Unused Assets**: the warning about outside use; potential savings exclude protected assets.
+- [ ] **Cleanup → Potentially unused**: the warning about outside use; potential savings exclude protected assets.
 - [ ] Select all → **Review cleanup…**. Dry run: eligible `unused-old-photo-1..3.jpg`, `unused-old-brochure.pdf`, `duplicate-copy-in-documents.jpg`, `duplicate-third-copy.jpg`, `oversized-photo.png`, `empty-file.txt`, `unexpected-extension.js`; blocked `unused-recent-upload.jpg` (uploaded less than 30 days ago), `missing-file.jpg` (file can't be reached), protected ones with their rule.
 - [ ] Before confirming, relate `unused-old-photo-1.jpg` to an entry in another tab. Confirm → the operation shows it **Skipped** (referenced now), the rest **Done**.
-- [ ] The files are gone from `web/uploads`; backups are in `storage/asset-monitor-backups`; **Recycle Bin** lists them with *Kept until*.
+- [ ] The files are gone from `web/uploads`; backups are in `storage/asset-monitor-backups`; **Cleanup → Recycle bin** lists them with *Kept until*.
 - [ ] **Restore** one → same asset ID, file back, Usage column back.
 - [ ] Upload a different file with the same name as a recycled one, then open the recycled item: exact restore is refused, **Restore as a new asset** works and keeps the other file.
 - [ ] Craft **Assets → Trash** (status filter *Trashed*) → restore a recycled asset there: its file comes back too.
@@ -123,7 +128,7 @@ Then `./reset-test-data.sh`.
 
 Log in as `editor`.
 
-- [ ] Nav shows only Dashboard, All Assets, Asset Usage, Unused Assets, Duplicates, Storage, Issues, Protected, Recycle Bin.
+- [ ] Nav shows only the sections the editor may open (Overview, Assets, Cleanup, History); tabs they have no permission for are hidden.
 - [ ] Only **Images** assets appear anywhere (lists, totals, duplicates show only visible copies, exports, Usage column).
 - [ ] No scan buttons, no cleanup, no Settings; opening `/admin/asset-monitor/settings` → 403.
 - [ ] Opening a Documents asset by URL (`/admin/asset-monitor/assets/<id>`) → 403.
@@ -135,10 +140,10 @@ Log in as `editor`.
 
 ## 11. Reports, history, settings
 
-- [ ] **History & Reports → Reports**: download each CSV; open one in a spreadsheet; cells never run as formulas. Select assets → **Download ZIP** → prepared, then downloadable.
+- [ ] **History → Reports & exports**: only the reports your permissions allow are offered; download each CSV; open one in a spreadsheet; cells never run as formulas. Select assets → **Download ZIP** → prepared, then downloadable.
 - [ ] **Send now** → email in Mailpit.
 - [ ] **Audit log**: scans, protection changes, cleanup items, restores, exports, settings saves; filters by action, user, date.
-- [ ] **Settings**: every tab saves; turning off *Read field content* and rescanning makes every asset *Uncertain* (turn it back on). Values in `config/asset-monitor.php` show as locked.
+- [ ] **Settings**: every tab (*Scanning*, *Cleanup & backups*, *Notifications*, *Advanced*) saves and stays on its tab; turning off *Read field content* and rescanning makes every asset *Uncertain* (turn it back on). Values in `config/asset-monitor.php` show as locked.
 
 ## 12. Console
 

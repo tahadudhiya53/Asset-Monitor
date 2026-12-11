@@ -1,42 +1,25 @@
 {% extends '_layouts/cp' %}
 
+{#
+ # Settings, a tab at a time (tabs come from services/Navigation). Only the fields of the open tab
+ # are posted; the rest keep their values. Common options are on the first three tabs; everything
+ # technical is under Advanced.
+ #}
 {% set title = 'Settings'|t('asset-monitor') %}
 {% set bodyClass = 'am-page' %}
 {% set selectedSubnavItem = 'settings' %}
+{% set selectedTab = tab %}
 {% set fullPageForm = not readOnly %}
 {% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
-
-{% set tabs = {
-    general: {label: 'General'|t('asset-monitor'), url: '#am-tab-general'},
-    detection: {label: 'Usage detection'|t('asset-monitor'), url: '#am-tab-detection'},
-    frontend: {label: 'Website crawl'|t('asset-monitor'), url: '#am-tab-frontend'},
-    storage: {label: 'Storage'|t('asset-monitor'), url: '#am-tab-storage'},
-    cleanup: {label: 'Cleanup'|t('asset-monitor'), url: '#am-tab-cleanup'},
-    performance: {label: 'Performance'|t('asset-monitor'), url: '#am-tab-performance'},
-    notifications: {label: 'Notifications'|t('asset-monitor'), url: '#am-tab-notifications'},
-} %}
 
 {% block content %}
     {% import '_includes/forms' as forms %}
     {% if readOnly %}
         <div class="am-notice"><p>{{ 'Settings can only be changed where admin changes are allowed. They are shown read-only.'|t('asset-monitor') }}</p></div>
     {% endif %}
-    {% if not readOnly %}{{ actionInput('asset-monitor/settings/save') }}{{ redirectInput('asset-monitor/settings') }}{% endif %}
+    {% if not readOnly %}{{ actionInput('asset-monitor/settings/save') }}{{ redirectInput('asset-monitor/settings?tab=' ~ tab) }}{% endif %}
 
-
-    <div id="am-tab-general">
-        {{ forms.lightswitchField({label: 'Scheduled scans'|t('asset-monitor'), instructions: 'Start scans on a schedule. Needs `php craft asset-monitor/schedule/run` in cron (hourly) and Craft’s queue running.'|t('asset-monitor'), name: 'settings[autoScan]', on: settings.autoScan, disabled: (readOnly or 'autoScan' in overrides), warning: ('autoScan' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
-        {{ forms.selectField({label: 'How often'|t('asset-monitor'), name: 'settings[scanSchedule]', value: settings.scanSchedule, options: {manual: 'Manual only'|t('asset-monitor'), daily: 'Daily'|t('asset-monitor'), weekly: 'Weekly'|t('asset-monitor'), monthly: 'Monthly'|t('asset-monitor')}, disabled: (readOnly or 'scanSchedule' in overrides), warning: ('scanSchedule' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null), errors: settings.getErrors('scanSchedule')}) }}
-        {{ forms.selectField({label: 'Scheduled scan type'|t('asset-monitor'), name: 'settings[scheduledScanType]', value: settings.scheduledScanType, options: {full: 'Full scan'|t('asset-monitor'), incremental: 'Incremental scan'|t('asset-monitor')}, disabled: (readOnly or 'scheduledScanType' in overrides), warning: ('scheduledScanType' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
-        {{ forms.textField({label: 'Window start (hour, 0–23)'|t('asset-monitor'), name: 'settings[scanWindowStart]', type: 'number', min: 0, max: 23, value: settings.scanWindowStart, size: 4, disabled: (readOnly or 'scanWindowStart' in overrides), errors: settings.getErrors('scanWindowStart')}) }}
-        {{ forms.textField({label: 'Window end (hour, 0–23)'|t('asset-monitor'), instructions: 'Scheduled scans start only between these hours, in the site’s timezone.'|t('asset-monitor'), name: 'settings[scanWindowEnd]', type: 'number', min: 0, max: 23, value: settings.scanWindowEnd, size: 4, disabled: (readOnly or 'scanWindowEnd' in overrides), errors: settings.getErrors('scanWindowEnd')}) }}
-        {{ forms.checkboxSelectField({label: 'Volumes to scan'|t('asset-monitor'), instructions: 'None ticked: every volume.'|t('asset-monitor'), name: 'settings[volumes]', values: settings.volumes, options: volumes|map(v => {label: v.name, value: v.handle}), disabled: (readOnly or 'volumes' in overrides), warning: ('volumes' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
-        {{ forms.checkboxSelectField({label: 'Volumes never scanned'|t('asset-monitor'), name: 'settings[excludedVolumes]', values: settings.excludedVolumes, options: volumes|map(v => {label: v.name, value: v.handle}), disabled: (readOnly or 'excludedVolumes' in overrides), warning: ('excludedVolumes' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
-        {{ forms.textareaField({label: 'Folders never scanned'|t('asset-monitor'), instructions: 'One per line, as volumeHandle:folder/path/. Their assets stay “not scanned”.'|t('asset-monitor'), name: 'settings[excludedFolders]', value: settings.excludedFolders|join("\n"), rows: 3, disabled: (readOnly or 'excludedFolders' in overrides), errors: settings.getErrors('excludedFolders')}) }}
-        {{ forms.textField({label: 'Items per page'|t('asset-monitor'), name: 'settings[pageSize]', type: 'number', min: 10, max: 500, value: settings.pageSize, size: 5, disabled: (readOnly or 'pageSize' in overrides), errors: settings.getErrors('pageSize')}) }}
-    </div>
-
-    <div id="am-tab-detection" class="hidden">
+    {% if tab == 'scanning' %}
         <div class="am-notice is-info">
             <p><strong>{{ 'Always on, not settings:'|t('asset-monitor') }}</strong></p>
             <ul class="bullets">
@@ -45,51 +28,29 @@
                 <li>{{ 'A check that fails or is turned off makes assets uncertain, never unused.'|t('asset-monitor') }}</li>
             </ul>
         </div>
+        <h2>{{ 'Schedule'|t('asset-monitor') }}</h2>
+        {{ forms.lightswitchField({label: 'Scheduled scans'|t('asset-monitor'), instructions: 'Start scans on a schedule. Needs `php craft asset-monitor/schedule/run` in cron (hourly) and Craft’s queue running.'|t('asset-monitor'), name: 'settings[autoScan]', on: settings.autoScan, disabled: (readOnly or 'autoScan' in overrides), warning: ('autoScan' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
+        {{ forms.selectField({label: 'How often'|t('asset-monitor'), name: 'settings[scanSchedule]', value: settings.scanSchedule, options: {manual: 'Manual only'|t('asset-monitor'), daily: 'Daily'|t('asset-monitor'), weekly: 'Weekly'|t('asset-monitor'), monthly: 'Monthly'|t('asset-monitor')}, disabled: (readOnly or 'scanSchedule' in overrides), warning: ('scanSchedule' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null), errors: settings.getErrors('scanSchedule')}) }}
+        {{ forms.selectField({label: 'Scheduled scan type'|t('asset-monitor'), name: 'settings[scheduledScanType]', value: settings.scheduledScanType, options: {full: 'Full scan'|t('asset-monitor'), incremental: 'Incremental scan'|t('asset-monitor')}, disabled: (readOnly or 'scheduledScanType' in overrides), warning: ('scheduledScanType' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
+        {{ forms.textField({label: 'Window start (hour, 0–23)'|t('asset-monitor'), name: 'settings[scanWindowStart]', type: 'number', min: 0, max: 23, value: settings.scanWindowStart, size: 4, disabled: (readOnly or 'scanWindowStart' in overrides), errors: settings.getErrors('scanWindowStart')}) }}
+        {{ forms.textField({label: 'Window end (hour, 0–23)'|t('asset-monitor'), instructions: 'Scheduled scans start only between these hours, in the site’s timezone.'|t('asset-monitor'), name: 'settings[scanWindowEnd]', type: 'number', min: 0, max: 23, value: settings.scanWindowEnd, size: 4, disabled: (readOnly or 'scanWindowEnd' in overrides), errors: settings.getErrors('scanWindowEnd')}) }}
+        <h2>{{ 'What to scan'|t('asset-monitor') }}</h2>
+        {{ forms.checkboxSelectField({label: 'Volumes to scan'|t('asset-monitor'), instructions: 'None ticked: every volume.'|t('asset-monitor'), name: 'settings[volumes]', values: settings.volumes, options: volumes|map(v => {label: v.name, value: v.handle}), disabled: (readOnly or 'volumes' in overrides), warning: ('volumes' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
+        {{ forms.checkboxSelectField({label: 'Volumes never scanned'|t('asset-monitor'), name: 'settings[excludedVolumes]', values: settings.excludedVolumes, options: volumes|map(v => {label: v.name, value: v.handle}), disabled: (readOnly or 'excludedVolumes' in overrides), warning: ('excludedVolumes' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
+        {{ forms.textareaField({label: 'Folders never scanned'|t('asset-monitor'), instructions: 'One per line, as volumeHandle:folder/path/. Their assets stay “not scanned”.'|t('asset-monitor'), name: 'settings[excludedFolders]', value: settings.excludedFolders|join("\n"), rows: 3, disabled: (readOnly or 'excludedFolders' in overrides), errors: settings.getErrors('excludedFolders')}) }}
         {{ forms.lightswitchField({label: 'Read field content'|t('asset-monitor'), instructions: 'Rich text, Markdown, plain text, Link and table fields: reference tags and asset URLs. Turning it off makes every asset uncertain.'|t('asset-monitor'), name: 'settings[scanContent]', on: settings.scanContent, disabled: (readOnly or 'scanContent' in overrides), warning: ('scanContent' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
         {{ forms.lightswitchField({label: 'Look for asset URLs in content'|t('asset-monitor'), name: 'settings[scanContentUrls]', on: settings.scanContentUrls, disabled: (readOnly or 'scanContentUrls' in overrides)}) }}
         {{ forms.lightswitchField({label: 'Read templates and source files'|t('asset-monitor'), instructions: 'Files are read as text, never run. Turning it off makes every asset uncertain.'|t('asset-monitor'), name: 'settings[scanTemplates]', on: settings.scanTemplates, disabled: (readOnly or 'scanTemplates' in overrides), warning: ('scanTemplates' in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null)}) }}
         {{ forms.textareaField({label: 'Source directories'|t('asset-monitor'), instructions: 'One per line: aliases such as @templates, or paths inside the project. Nothing outside the project is read; vendor, node_modules, .git, storage and secrets never are.'|t('asset-monitor'), name: 'settings[sourcePaths]', value: settings.sourcePaths|join("\n"), rows: 3, disabled: (readOnly or 'sourcePaths' in overrides), errors: settings.getErrors('sourcePaths')}) }}
-        {{ forms.textareaField({label: 'Directories to skip'|t('asset-monitor'), instructions: 'One per line: folder names or project-relative paths.'|t('asset-monitor'), name: 'settings[excludedSourcePaths]', value: settings.excludedSourcePaths|join("\n"), rows: 3, disabled: (readOnly or 'excludedSourcePaths' in overrides), errors: settings.getErrors('excludedSourcePaths')}) }}
-        {{ forms.textField({label: 'File extensions read'|t('asset-monitor'), name: 'settings[sourceExtensions]', value: settings.sourceExtensions|join(', '), disabled: (readOnly or 'sourceExtensions' in overrides), errors: settings.getErrors('sourceExtensions')}) }}
-        {{ forms.textField({label: 'Largest source file read (bytes)'|t('asset-monitor'), name: 'settings[maxSourceFileSize]', type: 'number', value: settings.maxSourceFileSize, size: 10, disabled: (readOnly or 'maxSourceFileSize' in overrides), errors: settings.getErrors('maxSourceFileSize')}) }}
-        {{ forms.lightswitchField({label: 'Dynamic template queries make assets uncertain'|t('asset-monitor'), instructions: 'A query like craft.assets().volume(\'x\').filename(variable) could show any asset of that volume. Turn off only if you know such queries are harmless.'|t('asset-monitor'), name: 'settings[dynamicReferencesUncertain]', on: settings.dynamicReferencesUncertain, disabled: (readOnly or 'dynamicReferencesUncertain' in overrides)}) }}
-        <h3>{{ 'Detectors'|t('asset-monitor') }}</h3>
-        <ul class="bullets">{% for detector in detectors %}<li>{{ detector.displayName() }} — {{ detector.isEnabled() ? 'on'|t('asset-monitor') : 'off'|t('asset-monitor') }}{{ detector.isRequired() ? ', ' ~ 'required'|t('asset-monitor') }}</li>{% endfor %}</ul>
-    </div>
-
-    <div id="am-tab-frontend" class="hidden">
+        <h2>{{ 'Website crawl'|t('asset-monitor') }}</h2>
         <p class="am-muted">{{ 'Off by default. When on, scans can fetch pages of the approved domains (never anywhere else) and record the asset URLs in their HTML and stylesheets. JavaScript is not run, and pages behind a login are not seen. Hosts that resolve to private addresses are refused unless config/asset-monitor.php sets crawlAllowPrivateNetwork.'|t('asset-monitor') }}</p>
         {{ forms.lightswitchField({label: 'Website crawl'|t('asset-monitor'), name: 'settings[frontendScanEnabled]', on: settings.frontendScanEnabled, disabled: (readOnly or 'frontendScanEnabled' in overrides)}) }}
         {{ forms.textareaField({label: 'Approved domains'|t('asset-monitor'), instructions: 'One per line, such as www.example.com.'|t('asset-monitor'), name: 'settings[frontendDomains]', value: settings.frontendDomains|join("\n"), rows: 3, disabled: (readOnly or 'frontendDomains' in overrides), errors: settings.getErrors('frontendDomains')}) }}
         {{ forms.textareaField({label: 'Start URLs'|t('asset-monitor'), name: 'settings[frontendStartUrls]', value: settings.frontendStartUrls|join("\n"), rows: 3, disabled: (readOnly or 'frontendStartUrls' in overrides), errors: settings.getErrors('frontendStartUrls')}) }}
         {{ forms.textareaField({label: 'Sitemaps'|t('asset-monitor'), name: 'settings[frontendSitemaps]', value: settings.frontendSitemaps|join("\n"), rows: 2, disabled: (readOnly or 'frontendSitemaps' in overrides), errors: settings.getErrors('frontendSitemaps')}) }}
-        {{ forms.textField({label: 'Link depth'|t('asset-monitor'), name: 'settings[crawlDepth]', type: 'number', min: 0, max: 10, value: settings.crawlDepth, size: 4, disabled: (readOnly or 'crawlDepth' in overrides), errors: settings.getErrors('crawlDepth')}) }}
-        {{ forms.textField({label: 'Most pages'|t('asset-monitor'), name: 'settings[crawlMaxPages]', type: 'number', value: settings.crawlMaxPages, size: 6, disabled: (readOnly or 'crawlMaxPages' in overrides), errors: settings.getErrors('crawlMaxPages')}) }}
-        {{ forms.textField({label: 'Request timeout (seconds)'|t('asset-monitor'), name: 'settings[crawlTimeout]', type: 'number', value: settings.crawlTimeout, size: 4, disabled: (readOnly or 'crawlTimeout' in overrides), errors: settings.getErrors('crawlTimeout')}) }}
-        {{ forms.textField({label: 'Pause between requests (ms)'|t('asset-monitor'), name: 'settings[crawlDelay]', type: 'number', value: settings.crawlDelay, size: 6, disabled: (readOnly or 'crawlDelay' in overrides), errors: settings.getErrors('crawlDelay')}) }}
-        {{ forms.textField({label: 'Largest page read (bytes)'|t('asset-monitor'), name: 'settings[crawlMaxBytes]', type: 'number', value: settings.crawlMaxBytes, size: 10, disabled: (readOnly or 'crawlMaxBytes' in overrides), errors: settings.getErrors('crawlMaxBytes')}) }}
-    </div>
+    {% endif %}
 
-    <div id="am-tab-storage" class="hidden">
-        {{ forms.textField({label: 'Storage warning (MB)'|t('asset-monitor'), instructions: 'Warn when original asset storage is above this. Empty: no warning.'|t('asset-monitor'), name: 'settings[storageWarningMb]', type: 'number', value: settings.storageWarningMb, size: 8, disabled: (readOnly or 'storageWarningMb' in overrides), errors: settings.getErrors('storageWarningMb')}) }}
-        <fieldset class="field">
-            <legend class="h6">{{ 'Oversized above (MB)'|t('asset-monitor') }}</legend>
-            {% for group in sizeGroups %}
-                {{ forms.textField({label: amSizeGroup(group), name: 'settings[oversizedThresholds][' ~ group ~ ']', type: 'number', step: 'any', value: settings.oversizedThresholds[group] ?? '', size: 6, disabled: (readOnly or 'oversizedThresholds' in overrides)}) }}
-            {% endfor %}
-            {% if settings.getErrors('oversizedThresholds')|length %}<ul class="errors">{% for e in settings.getErrors('oversizedThresholds') %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-            <p class="am-muted smalltext">{{ 'Per-volume sizes can be set with volumeOversizedThresholds in config/asset-monitor.php.'|t('asset-monitor') }}</p>
-        </fieldset>
-        {{ forms.lightswitchField({label: 'Find duplicates'|t('asset-monitor'), instructions: 'Hashes (SHA-256) files that share their size with another.'|t('asset-monitor'), name: 'settings[hashDuplicates]', on: settings.hashDuplicates, disabled: (readOnly or 'hashDuplicates' in overrides)}) }}
-        {{ forms.lightswitchField({label: 'Hash files on remote storage'|t('asset-monitor'), instructions: 'Each such file is downloaded once to hash it, which may cost bandwidth.'|t('asset-monitor'), name: 'settings[hashRemoteFiles]', on: settings.hashRemoteFiles, disabled: (readOnly or 'hashRemoteFiles' in overrides)}) }}
-        {{ forms.textField({label: 'Largest file hashed (MB)'|t('asset-monitor'), name: 'settings[maxHashFileSizeMb]', type: 'number', value: settings.maxHashFileSizeMb, size: 6, disabled: (readOnly or 'maxHashFileSizeMb' in overrides), errors: settings.getErrors('maxHashFileSizeMb')}) }}
-        {{ forms.lightswitchField({label: 'Find unindexed files'|t('asset-monitor'), instructions: 'Full scans list each volume’s storage, a folder at a time.'|t('asset-monitor'), name: 'settings[findUnindexedFiles]', on: settings.findUnindexedFiles, disabled: (readOnly or 'findUnindexedFiles' in overrides)}) }}
-        {{ forms.lightswitchField({label: 'List remote storage too'|t('asset-monitor'), instructions: 'One request per folder.'|t('asset-monitor'), name: 'settings[listRemoteFilesystems]', on: settings.listRemoteFilesystems, disabled: (readOnly or 'listRemoteFilesystems' in overrides)}) }}
-        {{ forms.lightswitchField({label: 'Measure image transforms'|t('asset-monitor'), name: 'settings[reportTransforms]', on: settings.reportTransforms, disabled: (readOnly or 'reportTransforms' in overrides)}) }}
-        {{ forms.textField({label: 'Unexpected extensions'|t('asset-monitor'), name: 'settings[unexpectedExtensions]', value: settings.unexpectedExtensions|join(', '), disabled: (readOnly or 'unexpectedExtensions' in overrides), errors: settings.getErrors('unexpectedExtensions')}) }}
-    </div>
-
-    <div id="am-tab-cleanup" class="hidden">
+    {% if tab == 'cleanup' %}
         <div class="am-notice is-info">
             <p><strong>{{ 'Always on, not settings:'|t('asset-monitor') }}</strong></p>
             <ul class="bullets">
@@ -110,9 +71,52 @@
         {{ forms.textField({label: 'Recycle bin retention (days)'|t('asset-monitor'), name: 'settings[recycleRetentionDays]', type: 'number', min: 1, value: settings.recycleRetentionDays, size: 5, disabled: (readOnly or 'recycleRetentionDays' in overrides), errors: settings.getErrors('recycleRetentionDays')}) }}
         {{ forms.textField({label: 'Most assets per cleanup'|t('asset-monitor'), name: 'settings[maxBulkCleanup]', type: 'number', min: 1, max: 500, value: settings.maxBulkCleanup, size: 5, disabled: (readOnly or 'maxBulkCleanup' in overrides), errors: settings.getErrors('maxBulkCleanup')}) }}
         {{ forms.lightswitchField({label: 'Purge automatically after retention'|t('asset-monitor'), instructions: 'Off by default. When on, the schedule permanently deletes recycle bin items past their retention.'|t('asset-monitor'), name: 'settings[autoPurge]', on: settings.autoPurge, disabled: (readOnly or 'autoPurge' in overrides), warning: settings.autoPurge ? 'Items past retention are deleted permanently.'|t('asset-monitor')}) }}
-    </div>
+    {% endif %}
 
-    <div id="am-tab-performance" class="hidden">
+    {% if tab == 'notifications' %}
+        <p class="am-muted">{{ 'Sent with Craft’s email settings. Without recipients, nothing is sent.'|t('asset-monitor') }}</p>
+        {{ forms.textareaField({label: 'Recipients'|t('asset-monitor'), instructions: 'One email address per line.'|t('asset-monitor'), name: 'settings[reportRecipients]', value: settings.reportRecipients|join("\n"), rows: 3, disabled: (readOnly or 'reportRecipients' in overrides), errors: settings.getErrors('reportRecipients')}) }}
+        {{ forms.lightswitchField({label: 'When a scan completes'|t('asset-monitor'), name: 'settings[notifyScanComplete]', on: settings.notifyScanComplete, disabled: (readOnly or 'notifyScanComplete' in overrides)}) }}
+        {{ forms.lightswitchField({label: 'When a scan fails'|t('asset-monitor'), name: 'settings[notifyScanFailure]', on: settings.notifyScanFailure, disabled: (readOnly or 'notifyScanFailure' in overrides)}) }}
+        {{ forms.lightswitchField({label: 'When storage passes the warning'|t('asset-monitor'), name: 'settings[notifyStorageThreshold]', on: settings.notifyStorageThreshold, disabled: (readOnly or 'notifyStorageThreshold' in overrides)}) }}
+        {{ forms.lightswitchField({label: 'After each cleanup'|t('asset-monitor'), name: 'settings[notifyCleanup]', on: settings.notifyCleanup, disabled: (readOnly or 'notifyCleanup' in overrides)}) }}
+        {{ forms.selectField({label: 'Summary report'|t('asset-monitor'), name: 'settings[reportFrequency]', value: settings.reportFrequency, options: {none: 'Never'|t('asset-monitor'), daily: 'Daily'|t('asset-monitor'), weekly: 'Weekly'|t('asset-monitor'), monthly: 'Monthly'|t('asset-monitor')}, disabled: (readOnly or 'reportFrequency' in overrides)}) }}
+        {{ forms.textField({label: 'Storage warning (MB)'|t('asset-monitor'), instructions: 'Warn when original asset storage is above this. Empty: no warning.'|t('asset-monitor'), name: 'settings[storageWarningMb]', type: 'number', value: settings.storageWarningMb, size: 8, disabled: (readOnly or 'storageWarningMb' in overrides), errors: settings.getErrors('storageWarningMb')}) }}
+    {% endif %}
+
+    {% if tab == 'advanced' %}
+        <p class="am-muted">{{ 'Most sites never need to change these.'|t('asset-monitor') }}</p>
+        <h2>{{ 'Usage detection'|t('asset-monitor') }}</h2>
+        {{ forms.textareaField({label: 'Directories to skip'|t('asset-monitor'), instructions: 'One per line: folder names or project-relative paths.'|t('asset-monitor'), name: 'settings[excludedSourcePaths]', value: settings.excludedSourcePaths|join("\n"), rows: 3, disabled: (readOnly or 'excludedSourcePaths' in overrides), errors: settings.getErrors('excludedSourcePaths')}) }}
+        {{ forms.textField({label: 'File extensions read'|t('asset-monitor'), name: 'settings[sourceExtensions]', value: settings.sourceExtensions|join(', '), disabled: (readOnly or 'sourceExtensions' in overrides), errors: settings.getErrors('sourceExtensions')}) }}
+        {{ forms.textField({label: 'Largest source file read (bytes)'|t('asset-monitor'), name: 'settings[maxSourceFileSize]', type: 'number', value: settings.maxSourceFileSize, size: 10, disabled: (readOnly or 'maxSourceFileSize' in overrides), errors: settings.getErrors('maxSourceFileSize')}) }}
+        {{ forms.lightswitchField({label: 'Dynamic template queries make assets uncertain'|t('asset-monitor'), instructions: 'A query like craft.assets().volume(\'x\').filename(variable) could show any asset of that volume. Turn off only if you know such queries are harmless.'|t('asset-monitor'), name: 'settings[dynamicReferencesUncertain]', on: settings.dynamicReferencesUncertain, disabled: (readOnly or 'dynamicReferencesUncertain' in overrides)}) }}
+        <h3>{{ 'Detectors'|t('asset-monitor') }}</h3>
+        <ul class="bullets">{% for detector in detectors %}<li>{{ detector.displayName() }} — {{ detector.isEnabled() ? 'on'|t('asset-monitor') : 'off'|t('asset-monitor') }}{{ detector.isRequired() ? ', ' ~ 'required'|t('asset-monitor') }}</li>{% endfor %}</ul>
+        <h2>{{ 'Website crawl limits'|t('asset-monitor') }}</h2>
+        {{ forms.textField({label: 'Link depth'|t('asset-monitor'), name: 'settings[crawlDepth]', type: 'number', min: 0, max: 10, value: settings.crawlDepth, size: 4, disabled: (readOnly or 'crawlDepth' in overrides), errors: settings.getErrors('crawlDepth')}) }}
+        {{ forms.textField({label: 'Most pages'|t('asset-monitor'), name: 'settings[crawlMaxPages]', type: 'number', value: settings.crawlMaxPages, size: 6, disabled: (readOnly or 'crawlMaxPages' in overrides), errors: settings.getErrors('crawlMaxPages')}) }}
+        {{ forms.textField({label: 'Request timeout (seconds)'|t('asset-monitor'), name: 'settings[crawlTimeout]', type: 'number', value: settings.crawlTimeout, size: 4, disabled: (readOnly or 'crawlTimeout' in overrides), errors: settings.getErrors('crawlTimeout')}) }}
+        {{ forms.textField({label: 'Pause between requests (ms)'|t('asset-monitor'), name: 'settings[crawlDelay]', type: 'number', value: settings.crawlDelay, size: 6, disabled: (readOnly or 'crawlDelay' in overrides), errors: settings.getErrors('crawlDelay')}) }}
+        {{ forms.textField({label: 'Largest page read (bytes)'|t('asset-monitor'), name: 'settings[crawlMaxBytes]', type: 'number', value: settings.crawlMaxBytes, size: 10, disabled: (readOnly or 'crawlMaxBytes' in overrides), errors: settings.getErrors('crawlMaxBytes')}) }}
+        <h2>{{ 'Storage, duplicates and issues'|t('asset-monitor') }}</h2>
+        <fieldset class="field">
+            <legend class="h6">{{ 'Oversized above (MB)'|t('asset-monitor') }}</legend>
+            {% for group in sizeGroups %}
+                {{ forms.textField({label: amSizeGroup(group), name: 'settings[oversizedThresholds][' ~ group ~ ']', type: 'number', step: 'any', value: settings.oversizedThresholds[group] ?? '', size: 6, disabled: (readOnly or 'oversizedThresholds' in overrides)}) }}
+            {% endfor %}
+            {% if settings.getErrors('oversizedThresholds')|length %}<ul class="errors">{% for e in settings.getErrors('oversizedThresholds') %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <p class="am-muted smalltext">{{ 'Per-volume sizes can be set with volumeOversizedThresholds in config/asset-monitor.php.'|t('asset-monitor') }}</p>
+        </fieldset>
+        {{ forms.lightswitchField({label: 'Find duplicates'|t('asset-monitor'), instructions: 'Hashes (SHA-256) files that share their size with another.'|t('asset-monitor'), name: 'settings[hashDuplicates]', on: settings.hashDuplicates, disabled: (readOnly or 'hashDuplicates' in overrides)}) }}
+        {{ forms.lightswitchField({label: 'Hash files on remote storage'|t('asset-monitor'), instructions: 'Each such file is downloaded once to hash it, which may cost bandwidth.'|t('asset-monitor'), name: 'settings[hashRemoteFiles]', on: settings.hashRemoteFiles, disabled: (readOnly or 'hashRemoteFiles' in overrides)}) }}
+        {{ forms.textField({label: 'Largest file hashed (MB)'|t('asset-monitor'), name: 'settings[maxHashFileSizeMb]', type: 'number', value: settings.maxHashFileSizeMb, size: 6, disabled: (readOnly or 'maxHashFileSizeMb' in overrides), errors: settings.getErrors('maxHashFileSizeMb')}) }}
+        {{ forms.lightswitchField({label: 'Find unindexed files'|t('asset-monitor'), instructions: 'Full scans list each volume’s storage, a folder at a time.'|t('asset-monitor'), name: 'settings[findUnindexedFiles]', on: settings.findUnindexedFiles, disabled: (readOnly or 'findUnindexedFiles' in overrides)}) }}
+        {{ forms.lightswitchField({label: 'List remote storage too'|t('asset-monitor'), instructions: 'One request per folder.'|t('asset-monitor'), name: 'settings[listRemoteFilesystems]', on: settings.listRemoteFilesystems, disabled: (readOnly or 'listRemoteFilesystems' in overrides)}) }}
+        {{ forms.lightswitchField({label: 'Measure image transforms'|t('asset-monitor'), name: 'settings[reportTransforms]', on: settings.reportTransforms, disabled: (readOnly or 'reportTransforms' in overrides)}) }}
+        {{ forms.textField({label: 'Unexpected extensions'|t('asset-monitor'), name: 'settings[unexpectedExtensions]', value: settings.unexpectedExtensions|join(', '), disabled: (readOnly or 'unexpectedExtensions' in overrides), errors: settings.getErrors('unexpectedExtensions')}) }}
+        <h2>{{ 'Performance, exports and logs'|t('asset-monitor') }}</h2>
+        {{ forms.textField({label: 'Items per page'|t('asset-monitor'), name: 'settings[pageSize]', type: 'number', min: 10, max: 500, value: settings.pageSize, size: 5, disabled: (readOnly or 'pageSize' in overrides), errors: settings.getErrors('pageSize')}) }}
         {% for name, label in {
             scanBatchSize: 'Assets read per job'|t('asset-monitor'),
             contentBatchSize: 'Content rows read per job'|t('asset-monitor'),
@@ -131,15 +135,5 @@
         } %}
             {{ forms.textField({label: label, name: 'settings[' ~ name ~ ']', type: 'number', value: attribute(settings, name), size: 8, disabled: (readOnly or name in overrides), warning: (name in overrides ? 'Set in config/asset-monitor.php.'|t('asset-monitor') : null), errors: settings.getErrors(name)}) }}
         {% endfor %}
-    </div>
-
-    <div id="am-tab-notifications" class="hidden">
-        <p class="am-muted">{{ 'Sent with Craft’s email settings. Without recipients, nothing is sent.'|t('asset-monitor') }}</p>
-        {{ forms.textareaField({label: 'Recipients'|t('asset-monitor'), instructions: 'One email address per line.'|t('asset-monitor'), name: 'settings[reportRecipients]', value: settings.reportRecipients|join("\n"), rows: 3, disabled: (readOnly or 'reportRecipients' in overrides), errors: settings.getErrors('reportRecipients')}) }}
-        {{ forms.lightswitchField({label: 'When a scan completes'|t('asset-monitor'), name: 'settings[notifyScanComplete]', on: settings.notifyScanComplete, disabled: (readOnly or 'notifyScanComplete' in overrides)}) }}
-        {{ forms.lightswitchField({label: 'When a scan fails'|t('asset-monitor'), name: 'settings[notifyScanFailure]', on: settings.notifyScanFailure, disabled: (readOnly or 'notifyScanFailure' in overrides)}) }}
-        {{ forms.lightswitchField({label: 'When storage passes the warning'|t('asset-monitor'), name: 'settings[notifyStorageThreshold]', on: settings.notifyStorageThreshold, disabled: (readOnly or 'notifyStorageThreshold' in overrides)}) }}
-        {{ forms.lightswitchField({label: 'After each cleanup'|t('asset-monitor'), name: 'settings[notifyCleanup]', on: settings.notifyCleanup, disabled: (readOnly or 'notifyCleanup' in overrides)}) }}
-        {{ forms.selectField({label: 'Summary report'|t('asset-monitor'), name: 'settings[reportFrequency]', value: settings.reportFrequency, options: {none: 'Never'|t('asset-monitor'), daily: 'Daily'|t('asset-monitor'), weekly: 'Weekly'|t('asset-monitor'), monthly: 'Monthly'|t('asset-monitor')}, disabled: (readOnly or 'reportFrequency' in overrides)}) }}
-    </div>
+    {% endif %}
 {% endblock %}

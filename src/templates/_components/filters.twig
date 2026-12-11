@@ -1,6 +1,8 @@
-{# Filters for an asset list. Variables: path, criteria, volumes, folders, extensions, kinds, sites, fixed (keys not to show). #}
-{% set fixed = fixed ?? [] %}
+{# Filters for an asset list: search, place, type, site, size, dates, order. What a list shows by usage,
+ # health, duplicates or protection is chosen by the page's tabs, never here. Variables: path, criteria,
+ # volumes, folders, extensions, kinds, sites, keep (query parameters to keep, such as the view). #}
 <form method="get" action="{{ url(path) }}" class="am-filters" data-am-filters role="search" aria-label="{{ 'Filter assets'|t('asset-monitor') }}">
+    {% for key, value in keep ?? {} %}{{ hiddenInput(key, value) }}{% endfor %}
     <div class="field">
         <label for="am-search">{{ 'Search'|t('asset-monitor') }}</label>
         <input type="search" id="am-search" class="text" name="search" value="{{ criteria.search ?? '' }}" placeholder="{{ 'File name, title or folder'|t('asset-monitor') }}">
@@ -33,48 +35,6 @@
         <div class="select"><select id="am-extension" name="extension">
             <option value="">{{ 'All'|t('asset-monitor') }}</option>
             {% for extension in extensions %}<option value="{{ extension }}" {{ (criteria.extension ?? null) == extension ? 'selected' }}>.{{ extension }}</option>{% endfor %}
-        </select></div>
-    </div>
-    {% if 'usage' not in fixed %}
-        <div class="field">
-            <label for="am-usage">{{ 'Usage'|t('asset-monitor') }}</label>
-            <div class="select"><select id="am-usage" name="usage">
-                <option value="">{{ 'All'|t('asset-monitor') }}</option>
-                {% for status in usageStatuses %}<option value="{{ status.value }}" {{ (criteria.usage ?? null) == status.value ? 'selected' }}>{{ status.label() }}</option>{% endfor %}
-            </select></div>
-        </div>
-    {% endif %}
-    <div class="field">
-        <label for="am-health">{{ 'Health'|t('asset-monitor') }}</label>
-        <div class="select"><select id="am-health" name="health">
-            <option value="">{{ 'All'|t('asset-monitor') }}</option>
-            {% for value, label in {
-                missing: 'File missing'|t('asset-monitor'),
-                inaccessible: 'File can’t be reached'|t('asset-monitor'),
-                oversized: 'Oversized'|t('asset-monitor'),
-                empty: 'Empty file'|t('asset-monitor'),
-                unexpected: 'Unexpected extension'|t('asset-monitor'),
-                'hash-failed': 'Hash failed'|t('asset-monitor'),
-                stale: 'Needs rescan'|t('asset-monitor'),
-                recent: 'Recently uploaded'|t('asset-monitor'),
-                'not-scanned': 'Not scanned'|t('asset-monitor'),
-            } %}<option value="{{ value }}" {{ (criteria.health ?? null) == value ? 'selected' }}>{{ label }}</option>{% endfor %}
-        </select></div>
-    </div>
-    <div class="field">
-        <label for="am-protected">{{ 'Protected'|t('asset-monitor') }}</label>
-        <div class="select"><select id="am-protected" name="protected">
-            <option value="">{{ 'All'|t('asset-monitor') }}</option>
-            <option value="yes" {{ (criteria.protected ?? null) == 'yes' ? 'selected' }}>{{ 'Protected'|t('asset-monitor') }}</option>
-            <option value="no" {{ (criteria.protected ?? null) == 'no' ? 'selected' }}>{{ 'Not protected'|t('asset-monitor') }}</option>
-        </select></div>
-    </div>
-    <div class="field">
-        <label for="am-duplicate">{{ 'Duplicates'|t('asset-monitor') }}</label>
-        <div class="select"><select id="am-duplicate" name="duplicate">
-            <option value="">{{ 'All'|t('asset-monitor') }}</option>
-            <option value="yes" {{ (criteria.duplicate ?? null) == 'yes' ? 'selected' }}>{{ 'Has duplicates'|t('asset-monitor') }}</option>
-            <option value="no" {{ (criteria.duplicate ?? null) == 'no' ? 'selected' }}>{{ 'No duplicates'|t('asset-monitor') }}</option>
         </select></div>
     </div>
     {% if sites|length > 1 %}
@@ -126,5 +86,5 @@
         </select></div>
     </div>
     <button type="submit" class="btn">{{ 'Filter'|t('asset-monitor') }}</button>
-    <a class="btn" href="{{ url(path) }}">{{ 'Clear'|t('asset-monitor') }}</a>
+    <a class="btn" href="{{ url(path, keep ?? {}) }}">{{ 'Clear'|t('asset-monitor') }}</a>
 </form>

@@ -2,8 +2,8 @@
 
 {% set title = entry.filename %}
 {% set bodyClass = 'am-page' %}
-{% set selectedSubnavItem = 'recycle-bin' %}
-{% set crumbs = [{label: 'Recycle Bin'|t('asset-monitor'), url: url('asset-monitor/recycle-bin')}] %}
+{% set selectedSubnavItem = 'cleanup' %}
+{% set crumbs = [{label: 'Cleanup'|t('asset-monitor'), url: url('asset-monitor/cleanup')}, {label: 'Recycle bin'|t('asset-monitor'), url: url('asset-monitor/cleanup', {tab: 'bin'})}] %}
 {% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
 
 {% block content %}
@@ -43,7 +43,7 @@
                         {{ csrfInput() }}
                         {{ actionInput('asset-monitor/recycle-bin/restore') }}
                         {{ hiddenInput('ids[]', entry.id) }}
-                        {{ redirectInput('asset-monitor/recycle-bin/' ~ entry.id) }}
+                        {{ redirectInput('asset-monitor/cleanup/bin/' ~ entry.id) }}
                         {% if options.exact %}<button type="submit" class="btn submit" name="mode" value="exact">{{ 'Restore'|t('asset-monitor') }}</button>{% endif %}
                         {% if options.new %}<button type="submit" class="btn" name="mode" value="new" data-am-confirm="{{ 'Restore as a new asset? It gets a new ID and its old relations are not restored.'|t('asset-monitor') }}">{{ 'Restore as a new asset'|t('asset-monitor') }}</button>{% endif %}
                     </form>
@@ -56,7 +56,7 @@
                         {{ csrfInput() }}
                         {{ actionInput('asset-monitor/recycle-bin/purge') }}
                         {{ hiddenInput('ids[]', entry.id) }}
-                        {{ redirectInput('asset-monitor/recycle-bin') }}
+                        {{ redirectInput('asset-monitor/cleanup?tab=bin') }}
                         <button type="submit" class="btn" data-am-confirm="{{ 'Permanently delete this item? Its backup is deleted and it can’t be restored.'|t('asset-monitor') }}">{{ 'Delete permanently'|t('asset-monitor') }}</button>
                     </form>
                 {% endif %}

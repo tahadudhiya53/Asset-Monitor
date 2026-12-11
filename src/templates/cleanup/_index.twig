@@ -1,0 +1,18 @@
+{% extends '_layouts/cp' %}
+
+{#
+ # Cleanup: potentially unused assets, which is the only place a cleanup starts, and the recycle
+ # bin, where everything removed can be restored. Tabs come from services/Navigation.
+ #}
+{% set title = 'Cleanup'|t('asset-monitor') %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'cleanup' %}
+{% set selectedTab = tab %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+{% do view.registerTranslations('asset-monitor', ['{count, number} selected']) %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+    {{ m.failures() }}
+    {% include tab == 'bin' ? 'asset-monitor/cleanup/_bin' : 'asset-monitor/cleanup/_unused' %}
+{% endblock %}
