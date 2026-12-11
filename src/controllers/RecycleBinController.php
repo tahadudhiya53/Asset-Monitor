@@ -11,13 +11,12 @@ use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-/** The recycle bin: what it holds, restoring, permanent deletion and backup downloads. */
+/** Recycle bin actions: an item's page, restoring, permanent deletion and backup downloads. (The list is Cleanup → Recycle bin.) */
 class RecycleBinController extends BaseController
 {
     protected function permissions(): array
     {
         return [
-            'index' => AssetMonitor::PERMISSION_ASSETS,
             'view' => AssetMonitor::PERMISSION_ASSETS,
             'restore' => AssetMonitor::PERMISSION_RESTORE,
             'purge' => AssetMonitor::PERMISSION_PURGE,
@@ -28,35 +27,6 @@ class RecycleBinController extends BaseController
     protected function postActions(): array
     {
         return ['restore', 'purge'];
-    }
-
-    public function actionIndex(): Response
-    {
-        $user = $this->user();
-        $bin = $this->plugin()->getRecycleBin();
-        $status = $this->queryChoice('status', array_map(static fn(RecycleStatus $s): string => $s->value, RecycleStatus::cases()));
-        $search = $this->request->getQueryParam('search');
-        $filters = ['status' => $status, 'volumeId' => $this->queryInt('volumeId'), 'search' => is_string($search) && mb_strlen($search) <= 255 ? trim($search) : null];
-        $query = $bin->listQuery($user, $filters);
-        $pageSize = $this->plugin()->getSettings()->pageSize;
-        $page = $this->queryInt('page', 1);
-        $total = (int)(clone $query)->count();
-
-        return $this->renderTemplate('asset-monitor/recycle-bin/_index', [
-            'items' => $query->orderBy(['bin.id' => SORT_DESC])->offset(($page - 1) * $pageSize)->limit($pageSize)->all(),
-            'pageInfo' => $this->pageInfo($total, $page, $pageSize),
-            'filters' => $filters,
-            'statuses' => RecycleStatus::cases(),
-            'volumes' => $this->viewableVolumes(),
-            'totals' => $this->plugin()->getStorage()->recycleBinTotals(),
-            'settings' => $this->plugin()->getSettings(),
-            'softDeleteDays' => (int)floor((int)Craft::$app->getConfig()->getGeneral()->softDeleteDuration / 86400),
-            'can' => [
-                'restore' => $this->can(AssetMonitor::PERMISSION_RESTORE),
-                'purge' => $this->can(AssetMonitor::PERMISSION_PURGE),
-                'download' => $this->can(AssetMonitor::PERMISSION_DOWNLOAD_BACKUPS),
-            ],
-        ]);
     }
 
     public function actionView(int $id): Response
@@ -175,7 +145,7 @@ class RecycleBinController extends BaseController
             $this->setSuccessFlash($message);
         }
 
-        return $this->redirectToPostedUrl(null, 'asset-monitor/recycle-bin');
+        return $this->redirectToPostedUrl(null, 'asset-monitor/cleanup?tab=bin');
     }
 
     /**

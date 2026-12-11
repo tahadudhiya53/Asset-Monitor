@@ -1,27 +1,24 @@
 {% extends '_layouts/cp' %}
 
-{% set title = 'Protected Assets'|t('asset-monitor') %}
+{% set title = 'Settings'|t('asset-monitor') %}
 {% set bodyClass = 'am-page' %}
-{% set selectedSubnavItem = 'protected' %}
+{% set selectedSubnavItem = 'settings' %}
+{% set selectedTab = tab %}
 {% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
 
 {% block content %}
     {% import 'asset-monitor/_components/macros' as m %}
+    <p class="am-muted">{{ 'Assets younger than {days, number} days are always protected.'|t('asset-monitor', {days: minAge}) }} {{ 'The assets these rules protect are listed in Assets → Protected.'|t('asset-monitor') }}</p>
     <p class="am-muted">{{ 'A protected asset is never offered for cleanup while its rule is on. Rules are checked again on the server immediately before anything is moved. Use them for assets used outside Craft (emails, apps, other websites, APIs), which nothing can detect.'|t('asset-monitor') }}</p>
 
-    <div class="am-cards">
-        {{ m.card(protectedTotals.count|number, 'Protected assets'|t('asset-monitor'), url('asset-monitor/assets', {protected: 'yes'})) }}
-        {{ m.card(amSize(protectedTotals.bytes), 'Protected storage'|t('asset-monitor')) }}
-        {{ m.card('{days, number} days'|t('asset-monitor', {days: minAge}), 'Always protected: assets younger than'|t('asset-monitor')) }}
-    </div>
 
-    {% if canManage %}
+    {% if currentUser.can('assetMonitor:manageProtection') or currentUser.admin %}
         <div class="am-panel">
             <h2>{{ 'Add a rule'|t('asset-monitor') }}</h2>
             <form method="post" data-am-rule-form>
                 {{ csrfInput() }}
                 {{ actionInput('asset-monitor/protection/save') }}
-                {{ redirectInput('asset-monitor/protected') }}
+                {{ redirectInput('asset-monitor/settings?tab=protection') }}
                 <div class="am-filters">
                     <div class="field">
                         <label for="am-rule-type">{{ 'Protect'|t('asset-monitor') }}</label>
@@ -60,7 +57,8 @@
         </div>
     {% endif %}
 
-    <form method="get" action="{{ url('asset-monitor/protected') }}" class="am-filters" data-am-filters>
+    <form method="get" action="{{ url('asset-monitor/settings') }}" class="am-filters" data-am-filters>
+        {{ hiddenInput('tab', 'protection') }}
         <div class="field">
             <label for="am-type">{{ 'Rule type'|t('asset-monitor') }}</label>
             <div class="select"><select id="am-type" name="type">
@@ -74,7 +72,7 @@
     {% if rules|length %}
         <table class="data fullwidth am-table">
             <thead><tr>
-                <th scope="col">{{ 'Rule'|t('asset-monitor') }}</th><th scope="col">{{ 'Reason'|t('asset-monitor') }}</th><th scope="col">{{ 'By'|t('asset-monitor') }}</th><th scope="col">{{ 'Added'|t('asset-monitor') }}</th><th scope="col">{{ 'Updated'|t('asset-monitor') }}</th><th scope="col">{{ 'Expires'|t('asset-monitor') }}</th><th scope="col">{{ 'Status'|t('asset-monitor') }}</th>{% if canManage %}<th scope="col"><span class="visually-hidden">{{ 'Actions'|t('asset-monitor') }}</span></th>{% endif %}
+                <th scope="col">{{ 'Rule'|t('asset-monitor') }}</th><th scope="col">{{ 'Reason'|t('asset-monitor') }}</th><th scope="col">{{ 'By'|t('asset-monitor') }}</th><th scope="col">{{ 'Added'|t('asset-monitor') }}</th><th scope="col">{{ 'Updated'|t('asset-monitor') }}</th><th scope="col">{{ 'Expires'|t('asset-monitor') }}</th><th scope="col">{{ 'Status'|t('asset-monitor') }}</th>{% if currentUser.can('assetMonitor:manageProtection') or currentUser.admin %}<th scope="col"><span class="visually-hidden">{{ 'Actions'|t('asset-monitor') }}</span></th>{% endif %}
             </tr></thead>
             <tbody>
                 {% for rule in rules %}
@@ -86,12 +84,12 @@
                         <td class="nowrap">{{ amDate(rule.dateUpdated)|date('short') }}</td>
                         <td class="nowrap">{{ rule.expiresAt ? amDate(rule.expiresAt)|date('short') : '—' }}</td>
                         <td>{{ rule.expired ? 'Expired'|t('asset-monitor') : (rule.enabled ? 'On'|t('asset-monitor') : 'Off'|t('asset-monitor')) }}</td>
-                        {% if canManage %}
+                        {% if currentUser.can('assetMonitor:manageProtection') or currentUser.admin %}
                             <td class="nowrap">
                                 <form method="post" class="inline">
                                     {{ csrfInput() }}
                                     {{ actionInput('asset-monitor/protection/toggle') }}
-                                    {{ redirectInput('asset-monitor/protected') }}
+                                    {{ redirectInput('asset-monitor/settings?tab=protection') }}
                                     {{ hiddenInput('ruleId', rule.id) }}
                                     {{ hiddenInput('enabled', rule.enabled ? '' : '1') }}
                                     <button type="submit" class="btn small">{{ rule.enabled ? 'Turn off'|t('asset-monitor') : 'Turn on'|t('asset-monitor') }}</button>
@@ -99,7 +97,7 @@
                                 <form method="post" class="inline">
                                     {{ csrfInput() }}
                                     {{ actionInput('asset-monitor/protection/delete') }}
-                                    {{ redirectInput('asset-monitor/protected') }}
+                                    {{ redirectInput('asset-monitor/settings?tab=protection') }}
                                     {{ hiddenInput('ruleId', rule.id) }}
                                     <button type="submit" class="btn small" data-am-confirm="{{ 'Remove this rule? Assets it protected may become eligible for cleanup.'|t('asset-monitor') }}">{{ 'Remove'|t('asset-monitor') }}</button>
                                 </form>
@@ -109,7 +107,7 @@
                 {% endfor %}
             </tbody>
         </table>
-        {{ m.pagination(pageInfo, 'asset-monitor/protected', {type: type}) }}
+        {{ m.pagination(pageInfo, 'asset-monitor/settings', {tab: 'protection', type: type}) }}
     {% else %}
         {{ m.empty('No protection rules yet.'|t('asset-monitor')) }}
     {% endif %}

@@ -14,7 +14,7 @@ your storage goes, and lets you reclaim it safely through a recoverable recycle 
 
 ## Contents
 
-- [Requirements](#requirements) · [Installation](#installation) · [Initial setup](#initial-setup)
+- [Requirements](#requirements) · [Installation](#installation) · [Initial setup](#initial-setup) · [Where things are](#where-things-are)
 - [Scanning](#scanning) · [How usage is detected](#how-usage-is-detected) · [Classifications](#classifications)
 - [Storage analytics](#storage-analytics) · [Duplicates](#duplicates) · [Asset issues](#asset-issues) · [Protected assets](#protected-assets)
 - [Safe cleanup](#safe-cleanup) · [Backups](#backups) · [Recycle bin and restoring](#recycle-bin-and-restoring)
@@ -48,15 +48,30 @@ touched, no scan starts, nothing is crawled.
 
 ## Initial setup
 
-The dashboard shows these steps until the first full scan:
+The Overview shows these steps until the first full scan:
 
 1. **Settings.** Choose the volumes to scan, check the template directories (default
    `@templates`), and decide where backups go (default `storage/asset-monitor/backups`, outside the
    web root).
 2. **Protect what's used elsewhere.** Assets used by email campaigns, apps, other websites or API
-   consumers can't be detected. Add protection rules for them under **Protected Assets**.
-3. **Run a full scan** from the dashboard or `php craft asset-monitor/scan/full`.
-4. **Review** potentially unused assets, duplicates and issues.
+   consumers can't be detected. Add protection rules for them under **Settings → Protection rules**.
+3. **Run a full scan** from the Overview or `php craft asset-monitor/scan/full`.
+4. **Review** potentially unused assets under **Cleanup**, and duplicates and issues under **Assets**.
+
+## Where things are
+
+Five sections, each feature in one place:
+
+| Section | What is there |
+|---|---|
+| **Overview** | Scan buttons and progress, totals that link to their lists, charts, and the storage details (types, folders, largest files, transforms). |
+| **Assets** | One list with tabs: *All*, *Used*, *Drafts & revisions*, *Uncertain*, *Not scanned*, *Duplicates* (groups and consolidation), *Issues* (missing, unreachable, oversized, empty, unexpected, unindexed files, broken references), *Protected*. Each asset's page shows where it is used. |
+| **Cleanup** | *Potentially unused*, the only place a cleanup starts, and the *Recycle bin*, where everything removed can be restored. |
+| **History** | Scans, cleanups and restores, the audit log, and *Reports & exports* (every CSV). |
+| **Settings** | *Scanning*, *Cleanup & backups*, *Notifications*, *Protection rules*, *Advanced*. |
+
+Tabs and sections a person has no permission for aren't shown. Addresses of earlier versions'
+pages (such as `asset-monitor/unused`) redirect to their new place.
 
 ## Scanning
 
@@ -123,7 +138,7 @@ unexpected extension, recently uploaded, hash failed, needs rescan, file can't b
 
 ## Storage analytics
 
-Totals by usage status (which add up to the total), by volume, type, extension and folder; the
+On the Overview. Totals by usage status (which add up to the total), by volume, type, extension and folder; the
 largest files; growth over time from daily snapshots. Duplicates, protected and oversized storage
 are overlapping views, shown apart and never added. **Potential savings** counts potentially
 unused, unprotected assets. The recycle bin reports *backup storage used*, *original storage
@@ -219,14 +234,14 @@ expected to work through Craft's API but are unverified.
 | Permission | Allows |
 |---|---|
 | Access Asset Monitor | The section (Craft's own). |
-| View the dashboard | Dashboard totals. |
-| View assets | All Assets, Unused Assets, Protected Assets, Recycle Bin. Nested: |
-| — View asset usage, View duplicates (— Consolidate duplicates), View asset issues | Those pages. |
+| View the dashboard | Overview. |
+| View assets | Assets (*All* to *Not scanned*, *Protected*) and Cleanup. Nested: |
+| — View asset usage, View duplicates (— Consolidate duplicates), View asset issues | Usage evidence; the *Duplicates* and *Issues* tabs. |
 | — Manage protected assets, Export reports, Move assets to the recycle bin, Restore assets, Download asset backups, Permanently delete assets | Those actions. |
-| View storage analytics | Storage Analytics. |
+| View storage analytics | Charts and storage details on the Overview. |
 | Run scans (— Cancel scans) | Starting and cancelling scans. |
-| View history and audit logs | History & Reports. |
-| Manage settings | Settings. |
+| View history and audit logs | History (*Export reports* adds *Reports & exports*). |
+| Manage settings | Settings (*Manage protected assets* opens *Protection rules* on its own). |
 
 Craft's own asset permissions always apply too: lists, totals, usage evidence and exports only
 include volumes the user can view (and only their own uploads where they can't view peers'),
@@ -303,7 +318,8 @@ sends the summary email when due. Scans themselves need Craft's queue running
 
 ## Reports and exports
 
-CSV: full inventory, potentially unused, duplicates, storage analytics, asset usage, missing files,
+Every CSV is created in one place, **History → Reports & exports**, listing the reports your
+permissions allow: full inventory, potentially unused, duplicates, storage analytics, asset usage, missing files,
 unindexed files, oversized assets, cleanup history, scan history, audit log. ZIP: selected assets.
 CSVs up to 5,000 rows download at once; larger ones and ZIPs are prepared in the queue, kept
 privately in `storage/asset-monitor/exports` for 7 days, and downloadable only by whoever asked.

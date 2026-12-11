@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A **Usage** column on Craft's Assets index ("Used 3 times", "Potentially unused"…) and a usage box in the asset editor's sidebar.
 - Usage evidence for every reference: element, field, site, template file and line, page, method and confidence, with links to edit the content.
 - Classification: used, potentially unused, draft only, revision only, uncertain, not scanned, with the reason; health flags kept separately.
-- Dashboard, All Assets, Asset Usage, Unused Assets, Duplicates, Storage Analytics, Asset Issues, Protected Assets, Recycle Bin, History & Reports and Settings pages.
+- Five control panel sections, each feature in one place: **Overview** (scans, totals, charts, storage details), **Assets** (one list with tabs for usage status, duplicates, issues and protected assets), **Cleanup** (potentially unused assets and the recycle bin), **History** (scans, operations, audit log, every report and export) and **Settings** (scanning, cleanup & backups, notifications, protection rules, advanced). Tabs follow permissions.
 - Exact duplicate detection with streamed SHA-256, only for files sharing a size, and an optional consolidation of Assets-field relations after a dry run.
 - Storage analytics by status, volume, type, extension and folder, largest files, daily snapshots and growth, potential savings and reclaimed storage reported separately.
 - Missing, unreadable, empty, oversized (per type and per volume), unexpected-extension and unindexed files, unresolved references.

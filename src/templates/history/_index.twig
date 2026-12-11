@@ -1,29 +1,20 @@
 {% extends '_layouts/cp' %}
 
+{#
+ # History: scans, cleanup and restore operations, the audit log, and reports (every CSV export
+ # lives here). Tabs come from services/Navigation, filtered by permission.
+ #}
 {% set title = 'History & Reports'|t('asset-monitor') %}
 {% set bodyClass = 'am-page' %}
 {% set selectedSubnavItem = 'history' %}
 {% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
 
-{% set tabs = {
-    scans: {label: 'Scans'|t('asset-monitor'), url: url('asset-monitor/history', {tab: 'scans'})},
-    operations: {label: 'Cleanup and restores'|t('asset-monitor'), url: url('asset-monitor/history', {tab: 'operations'})},
-    log: {label: 'Audit log'|t('asset-monitor'), url: url('asset-monitor/history', {tab: 'log'})},
-    reports: {label: 'Reports'|t('asset-monitor'), url: url('asset-monitor/history', {tab: 'reports'})},
-} %}
 {% set selectedTab = tab %}
-
-{% block actionButton %}
-    {% import 'asset-monitor/_components/macros' as m %}
-    {% if canExport and tab != 'reports' and (tab != 'log' or currentUser.admin) %}
-        <a class="btn" href="{{ actionUrl('asset-monitor/history/export', amParams(craft.app.request.queryParams, {tab: tab})) }}">{{ 'Export CSV'|t('asset-monitor') }}</a>
-    {% endif %}
-{% endblock %}
 
 {% block content %}
     {% import 'asset-monitor/_components/macros' as m %}
     {% if tab == 'reports' %}
-        {% if canExport %}
+        {% if exportTypes|length %}
             <div class="am-panel">
                 <h2>{{ 'Create a report'|t('asset-monitor') }}</h2>
                 <p class="am-muted">{{ 'CSV files open in any spreadsheet. Cells that look like formulas are written as text. Large reports are prepared in the background and listed below; they are kept privately and only you can download them.'|t('asset-monitor') }}</p>

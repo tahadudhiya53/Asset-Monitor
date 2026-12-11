@@ -3,6 +3,8 @@
 namespace Tahadudhiya\AssetMonitor\enums;
 
 use Craft;
+use craft\elements\User;
+use Tahadudhiya\AssetMonitor\AssetMonitor;
 
 enum ExportType: string
 {
@@ -40,6 +42,39 @@ enum ExportType: string
     public function isCsv(): bool
     {
         return $this !== self::ZIP;
+    }
+
+    /**
+     * The permission a report needs: the one of the page its data comes from. The single place
+     * this is decided, for creating reports and for listing the ones a person may create.
+     */
+    public function permission(): string
+    {
+        return match ($this) {
+            self::DUPLICATES => AssetMonitor::PERMISSION_DUPLICATES,
+            self::STORAGE => AssetMonitor::PERMISSION_STORAGE,
+            self::USAGE => AssetMonitor::PERMISSION_USAGE,
+            self::MISSING, self::UNINDEXED, self::OVERSIZED => AssetMonitor::PERMISSION_ISSUES,
+            self::CLEANUP_HISTORY, self::SCAN_HISTORY, self::AUDIT_LOG => AssetMonitor::PERMISSION_LOGS,
+            default => AssetMonitor::PERMISSION_ASSETS,
+        };
+    }
+
+    /** The audit log can name people and settings changes, so only admins export it. */
+    public function adminOnly(): bool
+    {
+        return $this === self::AUDIT_LOG;
+    }
+
+    public function allows(User $user): bool
+    {
+        return $user->can($this->permission()) && (!$this->adminOnly() || $user->admin);
+    }
+
+    /** @return list<self> */
+    public static function forUser(User $user): array
+    {
+        return array_values(array_filter(self::csvTypes(), static fn(self $type): bool => $type->allows($user)));
     }
 
     /** @return list<self> */

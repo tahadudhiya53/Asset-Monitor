@@ -9,18 +9,15 @@ use PHPUnit\Framework\TestCase;
 use Tahadudhiya\AssetMonitor\AssetMonitor;
 use Tahadudhiya\AssetMonitor\controllers\AssetsController;
 use Tahadudhiya\AssetMonitor\controllers\CleanupController;
-use Tahadudhiya\AssetMonitor\controllers\DashboardController;
 use Tahadudhiya\AssetMonitor\controllers\DuplicatesController;
 use Tahadudhiya\AssetMonitor\controllers\HistoryController;
 use Tahadudhiya\AssetMonitor\controllers\IssuesController;
+use Tahadudhiya\AssetMonitor\controllers\OverviewController;
 use Tahadudhiya\AssetMonitor\controllers\ProtectionController;
 use Tahadudhiya\AssetMonitor\controllers\RecycleBinController;
 use Tahadudhiya\AssetMonitor\controllers\ReportsController;
 use Tahadudhiya\AssetMonitor\controllers\ScanController;
 use Tahadudhiya\AssetMonitor\controllers\SettingsController;
-use Tahadudhiya\AssetMonitor\controllers\StorageController;
-use Tahadudhiya\AssetMonitor\controllers\UnusedController;
-use Tahadudhiya\AssetMonitor\controllers\UsageController;
 use Tahadudhiya\AssetMonitor\records\RecycleBinRecord;
 use Tahadudhiya\AssetMonitor\Tests\_support\AssetMonitorFixture;
 use yii\web\BadRequestHttpException;
@@ -44,16 +41,12 @@ class ControllerSecurityTest extends TestCase
      */
     public static function actions(): iterable
     {
-        yield 'dashboard' => [DashboardController::class, 'dashboard', 'index', [AssetMonitor::PERMISSION_DASHBOARD], 'GET'];
+        yield 'overview' => [OverviewController::class, 'overview', 'index', [AssetMonitor::PERMISSION_DASHBOARD], 'GET'];
+        yield 'scan progress' => [OverviewController::class, 'overview', 'progress', [AssetMonitor::PERMISSION_DASHBOARD], 'GET'];
         yield 'assets' => [AssetsController::class, 'assets', 'index', [AssetMonitor::PERMISSION_ASSETS], 'GET'];
-        yield 'asset export' => [AssetsController::class, 'assets', 'export', [AssetMonitor::PERMISSION_ASSETS, AssetMonitor::PERMISSION_EXPORT], 'GET'];
         yield 'bulk' => [AssetsController::class, 'assets', 'bulk', [AssetMonitor::PERMISSION_ASSETS], 'POST'];
-        yield 'usage' => [UsageController::class, 'usage', 'index', [AssetMonitor::PERMISSION_USAGE], 'GET'];
-        yield 'unused' => [UnusedController::class, 'unused', 'index', [AssetMonitor::PERMISSION_ASSETS], 'GET'];
-        yield 'duplicates' => [DuplicatesController::class, 'duplicates', 'index', [AssetMonitor::PERMISSION_DUPLICATES], 'GET'];
+        yield 'cleanup' => [CleanupController::class, 'cleanup', 'index', [AssetMonitor::PERMISSION_ASSETS], 'GET'];
         yield 'consolidate' => [DuplicatesController::class, 'duplicates', 'consolidate', [AssetMonitor::PERMISSION_DUPLICATES, AssetMonitor::PERMISSION_CONSOLIDATE], 'POST'];
-        yield 'storage' => [StorageController::class, 'storage', 'index', [AssetMonitor::PERMISSION_STORAGE], 'GET'];
-        yield 'issues' => [IssuesController::class, 'issues', 'index', [AssetMonitor::PERMISSION_ISSUES], 'GET'];
         yield 'unindexed cleanup' => [IssuesController::class, 'issues', 'unindexed-run', [AssetMonitor::PERMISSION_ISSUES, AssetMonitor::PERMISSION_RECYCLE], 'POST'];
         yield 'protection' => [ProtectionController::class, 'protection', 'save', [AssetMonitor::PERMISSION_PROTECT], 'POST'];
         yield 'cleanup confirm' => [CleanupController::class, 'cleanup', 'confirm', [AssetMonitor::PERMISSION_RECYCLE], 'POST'];
@@ -64,7 +57,8 @@ class ControllerSecurityTest extends TestCase
         yield 'reports' => [ReportsController::class, 'reports', 'create', [AssetMonitor::PERMISSION_EXPORT], 'POST'];
         yield 'start scan' => [ScanController::class, 'scan', 'start', [AssetMonitor::PERMISSION_RUN_SCANS], 'POST'];
         yield 'cancel scan' => [ScanController::class, 'scan', 'cancel', [AssetMonitor::PERMISSION_CANCEL_SCANS], 'POST'];
-        yield 'settings' => [SettingsController::class, 'settings', 'save', [AssetMonitor::PERMISSION_SETTINGS], 'POST'];
+        yield 'settings' => [SettingsController::class, 'settings', 'index', [AssetMonitor::PERMISSION_SETTINGS], 'GET'];
+        yield 'settings save' => [SettingsController::class, 'settings', 'save', [AssetMonitor::PERMISSION_SETTINGS], 'POST'];
     }
 
     /**
@@ -154,7 +148,7 @@ class ControllerSecurityTest extends TestCase
         self::assertStringContainsString('visible.txt', $list);
         self::assertStringNotContainsString('hidden-secret.txt', $list);
 
-        $usage = self::html($this->runAction(UsageController::class, 'usage', 'index', [], $user, method: 'GET', json: false));
+        $usage = self::html($this->runAction(AssetsController::class, 'assets', 'index', ['view' => 'used'], $user, method: 'GET', json: false));
         self::assertStringNotContainsString('hidden-secret.txt', $usage);
         self::assertStringNotContainsString('Secret page', $usage);
 
@@ -162,7 +156,7 @@ class ControllerSecurityTest extends TestCase
         self::assertSame(1, (int)AssetMonitor::getInstance()->getAssetList()->query([], $user)->andWhere(['assets.volumeId' => [self::$volumeA->id, self::$volumeB->id]])->count('[[assets.id]]'));
         self::assertGreaterThanOrEqual(1, $totals['assets']);
 
-        $csv = $this->runAction(AssetsController::class, 'assets', 'export', ['type' => 'inventory'], $user, method: 'GET', json: false);
+        $csv = $this->runAction(ReportsController::class, 'reports', 'create', ['type' => 'inventory'], $user, json: false);
         [$handle, $begin, $end] = $csv->stream;
         fseek($handle, $begin);
         $body = (string)stream_get_contents($handle, $end - $begin + 1);

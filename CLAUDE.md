@@ -79,6 +79,8 @@ Queue job (ScanJob: one bounded batch per job, state in the scan row, then queue
 | `assetsUi` | `services/AssetsUi` | Craft's own asset screens: the Usage column (`assetMonitorUsage`; one query per index page from `elementQueryResult`) and the editor sidebar box. Never writes |
 | `assetList` | `services/AssetList` | List filters (`criteria()` strict), queries, pages |
 | `sourceFiles` | `services/SourceFiles` | Source file list and fingerprint |
+| `navigation` | `services/Navigation` | **The only definition of the control panel's sections and tabs** (label, URL, permission), the nav, the current tab and the redirects from earlier page addresses. Controllers and templates never list tabs themselves |
+| `pageData` | `services/PageData` | **The only place page data is gathered** (overview totals, tab counts, duplicates, issues, unused, recycle bin, protection rules), so a number is computed one way wherever it shows |
 
 Pure helpers (`src/helpers`, unit-tested without Craft): `Classifier`, `Eligibility`,
 `ScanFreshness`, `Retention`, `ProtectionMatcher`, `Duplicates`, `UrlNormalizer`,
@@ -106,6 +108,27 @@ request; `Application::EVENT_AFTER_REQUEST` (or every 500 IDs in long processes)
 `ProcessChangesJob` (cache key dedupe, 30 s delay). Processing forgets the elements' evidence,
 detects again for them, refreshes changed assets, reclassifies (keeping `dateScanned`), and only
 then deletes the change rows.
+
+## Control panel
+
+Five sections, each feature in exactly one place (don't add a second page or tab for something
+that already has one; link to it instead):
+
+| Section | Controller → template | Tabs (query parameter) |
+|---|---|---|
+| Overview `asset-monitor` | `OverviewController` → `overview/_index` | — (scan controls, cards linking to lists, charts, storage details) |
+| Assets `asset-monitor/assets` | `AssetsController` → `assets/_index` (+ `_duplicates`, `_issues`) | `view`: all, used, review, uncertain, not-scanned, duplicates, issues (`issue`: missing…references), protected |
+| Cleanup `asset-monitor/cleanup` | `CleanupController` → `cleanup/_index` (+ `_unused`, `_bin`) | `tab`: unused (the only place a cleanup starts), bin |
+| History `asset-monitor/history` | `HistoryController` → `history/_index` | `tab`: scans, operations, log, reports (every CSV is created here; `ExportType::permission()` decides who may) |
+| Settings `asset-monitor/settings` | `SettingsController` → `settings/_index` / `_protection` | `tab`: scanning, cleanup, notifications, protection, advanced |
+
+Detail pages: `assets/<id>`, `assets/duplicates/<hash>`, `cleanup/<operationId>` (dry run),
+`cleanup/bin/<id>`, `history/scans/<id>`, `history/operations/<id>`. Old addresses
+(`unused`, `usage`, `duplicates`, `storage`, `issues`, `protected`, `recycle-bin`, `reports`)
+301-redirect through `OverviewController::actionLegacy` using `Navigation::legacyRedirects()`.
+History and Settings, which open with any of several permissions, declare none on `index`:
+`Navigation::currentTab()` picks a tab the person may open, or the action refuses (403). Don't pass a template variable named `view` (it hides
+Craft's view object); the Assets tab is `assetView`.
 
 ## Data model
 

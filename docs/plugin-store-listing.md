@@ -80,14 +80,14 @@ No.
 
 ## Screenshot recommendations
 
-1. Dashboard after a full scan (cards and charts), dark and light.
-2. Unused Assets with the warning, filters and the bulk bar.
+1. Overview after a full scan (cards and charts), dark and light.
+2. Cleanup → Potentially unused with the warning, filters and the bulk bar.
 3. The cleanup dry run with eligible and blocked items and their reasons.
 4. An asset's page with usage evidence (fields, templates, drafts).
-5. Duplicates group with the suggested copy.
-6. Storage Analytics breakdowns and growth.
-7. Recycle Bin item with restore options.
-8. Protected Assets rules.
+5. Assets → Duplicates: a group with the suggested copy.
+6. Overview → Storage details: breakdowns and growth.
+7. Cleanup → Recycle bin: an item with restore options.
+8. Settings → Protection rules.
 
 Use demo content only: no real client file names or paths.
 

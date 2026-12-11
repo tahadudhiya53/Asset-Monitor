@@ -3,7 +3,7 @@
 {% set title = asset.filename %}
 {% set bodyClass = 'am-page' %}
 {% set selectedSubnavItem = 'assets' %}
-{% set crumbs = [{label: 'All Assets'|t('asset-monitor'), url: url('asset-monitor/assets')}] %}
+{% set crumbs = [{label: 'Assets'|t('asset-monitor'), url: url('asset-monitor/assets')}] %}
 {% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
 
 {% block actionButton %}
@@ -108,12 +108,13 @@
                         {% if rules|length %}<button type="submit" class="btn" name="intent" value="unprotect" data-am-confirm="{{ 'Remove this asset’s protection?'|t('asset-monitor') }}">{{ 'Unprotect'|t('asset-monitor') }}</button>{% endif %}
                     </div>
                 </form>
+                <p class="am-muted smalltext"><a href="{{ url('asset-monitor/settings', {tab: 'protection'}) }}">{{ 'Protect by file name, folder or pattern in Settings → Protection'|t('asset-monitor') }}</a></p>
             {% endif %}
         </div>
         <div class="am-panel">
             <h2>{{ 'Duplicates'|t('asset-monitor') }}</h2>
             {% if duplicates and duplicates.members|length > 1 %}
-                <p>{{ '{count, number} identical files.'|t('asset-monitor', {count: duplicates.members|length}) }} <a href="{{ url('asset-monitor/duplicates/' ~ record.contentHash) }}">{{ 'View group'|t('asset-monitor') }}</a></p>
+                <p>{{ '{count, number} identical files.'|t('asset-monitor', {count: duplicates.members|length}) }} <a href="{{ url('asset-monitor/assets/duplicates/' ~ record.contentHash) }}">{{ 'View group'|t('asset-monitor') }}</a></p>
             {% else %}
                 <p>{{ 'No identical file was found.'|t('asset-monitor') }}</p>
             {% endif %}

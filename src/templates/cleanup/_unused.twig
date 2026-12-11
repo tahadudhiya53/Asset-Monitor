@@ -1,21 +1,5 @@
-{% extends '_layouts/cp' %}
-
-{% set title = 'Unused Assets'|t('asset-monitor') %}
-{% set bodyClass = 'am-page' %}
-{% set selectedSubnavItem = 'unused' %}
-{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
-{% do view.registerTranslations('asset-monitor', ['{count, number} selected']) %}
-
-{% block actionButton %}
-    {% import 'asset-monitor/_components/macros' as m %}
-    {% if can.export %}
-        <a class="btn" href="{{ actionUrl('asset-monitor/assets/export', amParams(criteria, {type: 'unused'})) }}">{{ 'Export CSV'|t('asset-monitor') }}</a>
-    {% endif %}
-{% endblock %}
-
-{% block content %}
-    {% import 'asset-monitor/_components/macros' as m %}
-    {{ m.failures() }}
+{# Cleanup → Potentially unused: the only place a cleanup starts. Variables from PageData::unused(). #}
+{% import 'asset-monitor/_components/macros' as m %}
     <div class="am-notice" role="note">
         <p><strong>{{ 'Potentially unused, not definitely unused.'|t('asset-monitor') }}</strong>
             {{ 'These assets had no reference in content, relations, user photos or templates when last scanned. They may still be used by emails, apps, other websites, JavaScript, or a query whose values are only known when a page renders. Protect anything you know is used elsewhere before cleaning up.'|t('asset-monitor') }}</p>
@@ -35,6 +19,5 @@
 
     <p class="am-muted">{{ 'To clean up: select assets, then Review cleanup. You will see a dry run with every asset’s eligibility; only after you confirm are eligible assets backed up, verified and moved to the recycle bin, each checked again first. Nothing is deleted automatically.'|t('asset-monitor') }}</p>
 
-    {% include 'asset-monitor/_components/filters' with {path: 'asset-monitor/unused', fixed: ['usage']} %}
-    {% include 'asset-monitor/_components/asset-table' with {path: 'asset-monitor/unused', unused: true, redirect: craft.app.request.url, emptyMessage: lastFull ? 'No potentially unused assets match.'|t('asset-monitor') : 'Run a full scan to find potentially unused assets.'|t('asset-monitor')} %}
-{% endblock %}
+    {% include 'asset-monitor/_components/filters' with {path: 'asset-monitor/cleanup', keep: {tab: 'unused'}} %}
+    {% include 'asset-monitor/_components/asset-table' with {path: 'asset-monitor/cleanup', criteria: criteria|merge({tab: 'unused'}), unused: true, redirect: craft.app.request.url, emptyMessage: lastFull ? 'No potentially unused assets match.'|t('asset-monitor') : 'Run a full scan to find potentially unused assets.'|t('asset-monitor')} %}

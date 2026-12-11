@@ -4,17 +4,15 @@ namespace Tahadudhiya\AssetMonitor\Tests\integration;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tahadudhiya\AssetMonitor\AssetMonitor;
 use Tahadudhiya\AssetMonitor\controllers\AssetsController;
-use Tahadudhiya\AssetMonitor\controllers\DashboardController;
+use Tahadudhiya\AssetMonitor\controllers\CleanupController;
 use Tahadudhiya\AssetMonitor\controllers\DuplicatesController;
 use Tahadudhiya\AssetMonitor\controllers\HistoryController;
-use Tahadudhiya\AssetMonitor\controllers\IssuesController;
-use Tahadudhiya\AssetMonitor\controllers\ProtectionController;
+use Tahadudhiya\AssetMonitor\controllers\OverviewController;
 use Tahadudhiya\AssetMonitor\controllers\RecycleBinController;
 use Tahadudhiya\AssetMonitor\controllers\SettingsController;
-use Tahadudhiya\AssetMonitor\controllers\StorageController;
-use Tahadudhiya\AssetMonitor\controllers\UnusedController;
-use Tahadudhiya\AssetMonitor\controllers\UsageController;
+use Tahadudhiya\AssetMonitor\services\Navigation;
 use Tahadudhiya\AssetMonitor\Tests\_support\AssetMonitorFixture;
 
 /**
@@ -29,24 +27,31 @@ class PagesTest extends TestCase
      */
     public static function pages(): iterable
     {
-        yield 'dashboard' => [DashboardController::class, 'dashboard', 'index', [], 'Potentially unused'];
-        yield 'all assets' => [AssetsController::class, 'assets', 'index', [], 'am-used.txt'];
-        yield 'all assets filtered' => [AssetsController::class, 'assets', 'index', ['usage' => 'unused', 'sort' => 'size', 'dir' => 'desc', 'createdFrom' => '2000-01-01'], 'am-unused.txt'];
-        yield 'usage' => [UsageController::class, 'usage', 'index', [], 'Used page'];
-        yield 'unused' => [UnusedController::class, 'unused', 'index', [], 'am-unused.txt'];
-        yield 'duplicates' => [DuplicatesController::class, 'duplicates', 'index', [], 'copies of'];
-        yield 'storage' => [StorageController::class, 'storage', 'index', [], 'Original asset storage'];
-        yield 'issues missing' => [IssuesController::class, 'issues', 'index', ['tab' => 'missing'], 'File missing'];
-        yield 'issues unindexed' => [IssuesController::class, 'issues', 'index', ['tab' => 'unindexed'], 'stray.txt'];
-        yield 'issues oversized' => [IssuesController::class, 'issues', 'index', ['tab' => 'oversized'], 'Oversized'];
-        yield 'issues other' => [IssuesController::class, 'issues', 'index', ['tab' => 'other'], 'Unresolved references'];
-        yield 'protected' => [ProtectionController::class, 'protection', 'index', [], 'Add a rule'];
-        yield 'recycle bin' => [RecycleBinController::class, 'recycle-bin', 'index', [], 'recycle bin'];
+        yield 'overview' => [OverviewController::class, 'overview', 'index', [], 'Potentially unused'];
+        yield 'overview storage details' => [OverviewController::class, 'overview', 'index', [], 'Storage details'];
+        yield 'assets all' => [AssetsController::class, 'assets', 'index', [], 'am-used.txt'];
+        yield 'assets all filtered' => [AssetsController::class, 'assets', 'index', ['sort' => 'size', 'dir' => 'desc', 'createdFrom' => '2000-01-01'], 'am-unused.txt'];
+        yield 'assets used' => [AssetsController::class, 'assets', 'index', ['view' => 'used'], 'am-used.txt'];
+        yield 'assets drafts and revisions' => [AssetsController::class, 'assets', 'index', ['view' => 'review'], 'Assets only drafts'];
+        yield 'assets uncertain' => [AssetsController::class, 'assets', 'index', ['view' => 'uncertain'], 'Open one to see why'];
+        yield 'assets not scanned' => [AssetsController::class, 'assets', 'index', ['view' => 'not-scanned'], 'Not scanned'];
+        yield 'assets duplicates' => [AssetsController::class, 'assets', 'index', ['view' => 'duplicates'], 'copies of'];
+        yield 'assets protected' => [AssetsController::class, 'assets', 'index', ['view' => 'protected'], 'Manage the rules in Settings'];
+        yield 'assets issues missing' => [AssetsController::class, 'assets', 'index', ['view' => 'issues', 'issue' => 'missing'], 'File missing'];
+        yield 'assets issues unindexed' => [AssetsController::class, 'assets', 'index', ['view' => 'issues', 'issue' => 'unindexed'], 'stray.txt'];
+        yield 'assets issues oversized' => [AssetsController::class, 'assets', 'index', ['view' => 'issues', 'issue' => 'oversized'], 'Oversized'];
+        yield 'assets issues references' => [AssetsController::class, 'assets', 'index', ['view' => 'issues', 'issue' => 'references'], '<td class="am-mono">'];
+        yield 'cleanup unused' => [CleanupController::class, 'cleanup', 'index', [], 'am-unused.txt'];
+        yield 'cleanup recycle bin' => [CleanupController::class, 'cleanup', 'index', ['tab' => 'bin'], 'recycle bin'];
         yield 'history scans' => [HistoryController::class, 'history', 'index', ['tab' => 'scans'], 'Full scan'];
         yield 'history operations' => [HistoryController::class, 'history', 'index', ['tab' => 'operations'], ''];
         yield 'history log' => [HistoryController::class, 'history', 'index', ['tab' => 'log'], 'scan.completed'];
         yield 'history reports' => [HistoryController::class, 'history', 'index', ['tab' => 'reports'], 'Create a report'];
-        yield 'settings' => [SettingsController::class, 'settings', 'index', [], 'Source directories'];
+        yield 'settings scanning' => [SettingsController::class, 'settings', 'index', [], 'Source directories'];
+        yield 'settings cleanup' => [SettingsController::class, 'settings', 'index', ['tab' => 'cleanup'], 'Minimum'];
+        yield 'settings notifications' => [SettingsController::class, 'settings', 'index', ['tab' => 'notifications'], 'Recipients'];
+        yield 'settings protection' => [SettingsController::class, 'settings', 'index', ['tab' => 'protection'], 'Add a rule'];
+        yield 'settings advanced' => [SettingsController::class, 'settings', 'index', ['tab' => 'advanced'], 'Batch'];
     }
 
     /**
@@ -132,5 +137,31 @@ class PagesTest extends TestCase
         $this->scan();
 
         return $used;
+    }
+
+    public function testEarlierAddressesLeadToTheirNewPlace(): void
+    {
+        $this->signIn(true);
+
+        foreach (Navigation::legacyRedirects() as $from => $to) {
+            $response = $this->runAction(OverviewController::class, 'overview', 'legacy', [], method: 'GET', json: false, routeParams: ['from' => $from]);
+            self::assertSame(301, $response->getStatusCode(), $from);
+            self::assertStringContainsString($to, (string)$response->getHeaders()->get('Location'), $from);
+        }
+    }
+
+    public function testSectionsAndTabsFollowPermissions(): void
+    {
+        $navigation = AssetMonitor::getInstance()->getNavigation();
+        $admin = $this->signIn(true);
+        self::assertSame([Navigation::OVERVIEW, Navigation::ASSETS, Navigation::CLEANUP, Navigation::HISTORY, Navigation::SETTINGS], array_keys($navigation->subnav($admin)));
+
+        $viewer = $this->signIn(false, ['accessCp', AssetMonitor::PERMISSION_ASSETS]);
+        self::assertSame([Navigation::ASSETS, Navigation::CLEANUP], array_keys($navigation->subnav($viewer)));
+        self::assertArrayNotHasKey('duplicates', $navigation->tabs(Navigation::ASSETS, $viewer));
+        self::assertArrayNotHasKey('issues', $navigation->tabs(Navigation::ASSETS, $viewer));
+        // A tab the person may not open falls back to the first they may.
+        self::assertSame('all', $navigation->currentTab(Navigation::ASSETS, 'duplicates', $viewer));
+        self::assertNull($navigation->currentTab(Navigation::SETTINGS, 'protection', $viewer));
     }
 }

@@ -1,27 +1,19 @@
-{% extends '_layouts/cp' %}
-
-{% set title = 'Recycle Bin'|t('asset-monitor') %}
-{% set bodyClass = 'am-page' %}
-{% set selectedSubnavItem = 'recycle-bin' %}
-{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
-{% do view.registerTranslations('asset-monitor', ['{count, number} selected']) %}
-
-{% block content %}
-    {% import 'asset-monitor/_components/macros' as m %}
-    {{ m.failures() }}
+{# Cleanup → Recycle bin. Variables from PageData::recycleBin(). #}
+{% import 'asset-monitor/_components/macros' as m %}
     <p class="am-muted">{{ 'Assets moved here were backed up (and the backup verified) before their file was removed. Items are kept for {days, number} days and are only deleted for good when someone with permission does so{auto}.'|t('asset-monitor', {days: settings.recycleRetentionDays, auto: settings.autoPurge ? ' ' ~ 'or the scheduled purge runs'|t('asset-monitor') : ''}) }}</p>
     {% if softDeleteDays > 0 and softDeleteDays < settings.recycleRetentionDays %}
         <div class="am-notice"><p>{{ 'Craft removes trashed elements after {days, number} days (softDeleteDuration). After that, items can only be restored as new assets, without their relations.'|t('asset-monitor', {days: softDeleteDays}) }}</p></div>
     {% endif %}
 
     <div class="am-cards">
-        {{ m.card(totals.count|number, 'Items'|t('asset-monitor')) }}
-        {{ m.card(amSize(totals.backupBytes), 'Backup storage used'|t('asset-monitor')) }}
-        {{ m.card(amSize(totals.removedBytes), 'Original storage removed'|t('asset-monitor')) }}
-        {{ m.card(amSize(totals.netBytes), 'Net reclaimed'|t('asset-monitor'), null, 'Permanently deleted'|t('asset-monitor')) }}
+        {{ m.card(binTotals.count|number, 'Items'|t('asset-monitor')) }}
+        {{ m.card(amSize(binTotals.backupBytes), 'Backup storage used'|t('asset-monitor')) }}
+        {{ m.card(amSize(binTotals.removedBytes), 'Original storage removed'|t('asset-monitor')) }}
+        {{ m.card(amSize(binTotals.netBytes), 'Net reclaimed'|t('asset-monitor'), null, 'Permanently deleted'|t('asset-monitor')) }}
     </div>
 
-    <form method="get" action="{{ url('asset-monitor/recycle-bin') }}" class="am-filters" data-am-filters role="search">
+    <form method="get" action="{{ url('asset-monitor/cleanup') }}" class="am-filters" data-am-filters role="search">
+        {{ hiddenInput('tab', 'bin') }}
         <div class="field">
             <label for="am-search">{{ 'Search'|t('asset-monitor') }}</label>
             <input type="search" id="am-search" class="text" name="search" value="{{ filters.search ?? '' }}">
@@ -56,7 +48,7 @@
                     {% for item in items %}
                         <tr>
                             <td class="am-check"><input type="checkbox" name="ids[]" value="{{ item.id }}" data-am-item aria-label="{{ 'Select {file}'|t('asset-monitor', {file: item.filename}) }}"></td>
-                            <td><a href="{{ url('asset-monitor/recycle-bin/' ~ item.id) }}">{{ item.filename }}</a>{% if item.assetId == 0 %} <span class="am-flag">{{ 'Unindexed file'|t('asset-monitor') }}</span>{% endif %}</td>
+                            <td><a href="{{ url('asset-monitor/cleanup/bin/' ~ item.id) }}">{{ item.filename }}</a>{% if item.assetId == 0 %} <span class="am-flag">{{ 'Unindexed file'|t('asset-monitor') }}</span>{% endif %}</td>
                             <td>{{ item.volumeName }} <span class="am-muted smalltext">/{{ item.folderPath }}</span></td>
                             <td class="nowrap">{{ amSize(item.size) }}</td>
                             <td class="nowrap">{{ item.dateDeleted ? amDate(item.dateDeleted)|datetime('short') : '—' }}</td>
@@ -69,17 +61,16 @@
             </table>
             <div class="am-bulk">
                 <span class="am-bulk-count" data-am-count aria-live="polite"></span>
-                {% if can.restore %}
+                {% if canRestore %}
                     {{ hiddenInput('mode', 'exact') }}
                     <button type="submit" class="btn submit" formaction="{{ actionUrl('asset-monitor/recycle-bin/restore') }}" data-am-needs-selection>{{ 'Restore'|t('asset-monitor') }}</button>
                 {% endif %}
-                {% if can.purge %}
+                {% if canPurge %}
                     <button type="submit" class="btn" formaction="{{ actionUrl('asset-monitor/recycle-bin/purge') }}" data-am-needs-selection data-am-confirm="{{ 'Permanently delete the selected items? Their backups are deleted and they can’t be restored.'|t('asset-monitor') }}">{{ 'Delete permanently'|t('asset-monitor') }}</button>
                 {% endif %}
             </div>
         </form>
-        {{ m.pagination(pageInfo, 'asset-monitor/recycle-bin', filters) }}
+        {{ m.pagination(pageInfo, 'asset-monitor/cleanup', filters|merge({tab: 'bin'})) }}
     {% else %}
         {{ m.empty('The recycle bin is empty.'|t('asset-monitor')) }}
     {% endif %}
-{% endblock %}

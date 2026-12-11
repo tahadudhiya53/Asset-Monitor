@@ -1,21 +1,37 @@
 {% extends '_layouts/cp' %}
 
-{% set title = 'All Assets'|t('asset-monitor') %}
+{#
+ # Assets: one list. The tabs (from services/Navigation) narrow it by usage status, or show
+ # duplicate groups, issues, or protected assets. Potentially unused assets are in Cleanup only,
+ # because that is where they are acted on.
+ #}
+{% set title = 'Assets'|t('asset-monitor') %}
 {% set bodyClass = 'am-page' %}
 {% set selectedSubnavItem = 'assets' %}
+{% set selectedTab = assetView %}
 {% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
 {% do view.registerTranslations('asset-monitor', ['{count, number} selected']) %}
-
-{% block actionButton %}
-    {% import 'asset-monitor/_components/macros' as m %}
-    {% if can.export %}
-        <a class="btn" href="{{ actionUrl('asset-monitor/assets/export', amParams(criteria, {type: 'inventory'})) }}">{{ 'Export CSV'|t('asset-monitor') }}</a>
-    {% endif %}
-{% endblock %}
 
 {% block content %}
     {% import 'asset-monitor/_components/macros' as m %}
     {{ m.failures() }}
-    {% include 'asset-monitor/_components/filters' with {path: 'asset-monitor/assets'} %}
-    {% include 'asset-monitor/_components/asset-table' with {path: 'asset-monitor/assets', redirect: craft.app.request.url} %}
+
+    {% if assetView == 'duplicates' %}
+        {% include 'asset-monitor/assets/_duplicates' %}
+    {% elseif assetView == 'issues' %}
+        {% include 'asset-monitor/assets/_issues' %}
+    {% else %}
+        <p class="am-muted">
+            {% switch assetView %}
+                {% case 'used' %}{{ 'Assets referenced by current content, templates, the website or another check.'|t('asset-monitor') }}
+                {% case 'review' %}{{ 'Assets only drafts or earlier revisions use. They are never cleaned up while those exist.'|t('asset-monitor') }}
+                {% case 'uncertain' %}{{ 'A check couldn’t finish, or something may use these in a way that can’t be confirmed. Open one to see why. They are never cleaned up.'|t('asset-monitor') }}
+                {% case 'not-scanned' %}{{ 'No completed scan has looked at these yet.'|t('asset-monitor') }}
+                {% case 'protected' %}{{ 'Assets a protection rule keeps from cleanup. Manage the rules in Settings → Protection rules.'|t('asset-monitor') }}
+                {% default %}{{ 'Every asset you can see, with its usage. Open one to see where it is used.'|t('asset-monitor') }}
+            {% endswitch %}
+        </p>
+        {% include 'asset-monitor/_components/filters' with {path: 'asset-monitor/assets', keep: {view: assetView}} %}
+        {% include 'asset-monitor/_components/asset-table' with {path: 'asset-monitor/assets', redirect: craft.app.request.url, criteria: criteria|merge({view: assetView})} %}
+    {% endif %}
 {% endblock %}

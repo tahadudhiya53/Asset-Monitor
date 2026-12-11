@@ -39,7 +39,9 @@ use Tahadudhiya\AssetMonitor\services\FieldMap;
 use Tahadudhiya\AssetMonitor\services\Hashes;
 use Tahadudhiya\AssetMonitor\services\Inventory;
 use Tahadudhiya\AssetMonitor\services\Issues;
+use Tahadudhiya\AssetMonitor\services\Navigation;
 use Tahadudhiya\AssetMonitor\services\Operations;
+use Tahadudhiya\AssetMonitor\services\PageData;
 use Tahadudhiya\AssetMonitor\services\Protection;
 use Tahadudhiya\AssetMonitor\services\RecycleBin;
 use Tahadudhiya\AssetMonitor\services\Reports;
@@ -80,7 +82,9 @@ use yii\base\Event;
  * @property-read Hashes $hashes
  * @property-read Inventory $inventory
  * @property-read Issues $issues
+ * @property-read Navigation $navigation
  * @property-read Operations $operations
+ * @property-read PageData $pageData
  * @property-read Protection $protection
  * @property-read RecycleBin $recycleBin
  * @property-read Reports $reports
@@ -139,7 +143,9 @@ class AssetMonitor extends Plugin
                 'hashes' => ['class' => Hashes::class],
                 'inventory' => ['class' => Inventory::class],
                 'issues' => ['class' => Issues::class],
+                'navigation' => ['class' => Navigation::class],
                 'operations' => ['class' => Operations::class],
+                'pageData' => ['class' => PageData::class],
                 'protection' => ['class' => Protection::class],
                 'recycleBin' => ['class' => RecycleBin::class],
                 'reports' => ['class' => Reports::class],
@@ -203,25 +209,28 @@ class AssetMonitor extends Plugin
     {
         Event::on(UrlManager::class, UrlManager::EVENT_REGISTER_CP_URL_RULES, static function(RegisterUrlRulesEvent $event): void {
             $event->rules += [
-                'asset-monitor' => 'asset-monitor/dashboard/index',
+                // The five sections (see services/Navigation).
+                'asset-monitor' => 'asset-monitor/overview/index',
                 'asset-monitor/assets' => 'asset-monitor/assets/index',
-                'asset-monitor/assets/<assetId:\d+>' => 'asset-monitor/assets/view',
-                'asset-monitor/usage' => 'asset-monitor/usage/index',
-                'asset-monitor/unused' => 'asset-monitor/unused/index',
-                'asset-monitor/duplicates' => 'asset-monitor/duplicates/index',
-                'asset-monitor/duplicates/<hash:[0-9a-f]{64}>' => 'asset-monitor/duplicates/group',
-                'asset-monitor/storage' => 'asset-monitor/storage/index',
-                'asset-monitor/issues' => 'asset-monitor/issues/index',
-                'asset-monitor/protected' => 'asset-monitor/protection/index',
-                'asset-monitor/recycle-bin' => 'asset-monitor/recycle-bin/index',
-                'asset-monitor/recycle-bin/<id:\d+>' => 'asset-monitor/recycle-bin/view',
-                'asset-monitor/cleanup/<operationId:\d+>' => 'asset-monitor/cleanup/review',
+                'asset-monitor/cleanup' => 'asset-monitor/cleanup/index',
                 'asset-monitor/history' => 'asset-monitor/history/index',
+                'asset-monitor/settings' => 'asset-monitor/settings/index',
+                // Pages within them.
+                'asset-monitor/assets/<assetId:\d+>' => 'asset-monitor/assets/view',
+                'asset-monitor/assets/duplicates/<hash:[0-9a-f]{64}>' => 'asset-monitor/duplicates/group',
+                'asset-monitor/cleanup/<operationId:\d+>' => 'asset-monitor/cleanup/review',
+                'asset-monitor/cleanup/bin/<id:\d+>' => 'asset-monitor/recycle-bin/view',
                 'asset-monitor/history/scans/<scanId:\d+>' => 'asset-monitor/history/scan',
                 'asset-monitor/history/operations/<operationId:\d+>' => 'asset-monitor/history/operation',
-                'asset-monitor/reports' => 'asset-monitor/reports/index',
-                'asset-monitor/settings' => 'asset-monitor/settings/index',
             ];
+
+            // Addresses of earlier versions' pages lead to where they are now.
+            foreach (array_keys(Navigation::legacyRedirects()) as $from) {
+                $event->rules[$from] = ['pattern' => $from, 'route' => 'asset-monitor/overview/legacy', 'defaults' => ['from' => $from]];
+            }
+
+            $event->rules['asset-monitor/duplicates/<hash:[0-9a-f]{64}>'] = 'asset-monitor/duplicates/group';
+            $event->rules['asset-monitor/recycle-bin/<id:\d+>'] = 'asset-monitor/recycle-bin/view';
         });
     }
 
@@ -366,28 +375,12 @@ class AssetMonitor extends Plugin
             return null;
         }
 
-        $user = Craft::$app->getUser();
-        $subnav = [];
-        $add = static function(string $key, string $label, string $url, ?string $permission) use (&$subnav, $user): void {
-            if ($permission === null || $user->checkPermission($permission)) {
-                $subnav[$key] = ['label' => Craft::t('asset-monitor', $label), 'url' => $url];
-            }
-        };
-
-        $add('dashboard', 'Dashboard', 'asset-monitor', self::PERMISSION_DASHBOARD);
-        $add('assets', 'All Assets', 'asset-monitor/assets', self::PERMISSION_ASSETS);
-        $add('usage', 'Asset Usage', 'asset-monitor/usage', self::PERMISSION_USAGE);
-        $add('unused', 'Unused Assets', 'asset-monitor/unused', self::PERMISSION_ASSETS);
-        $add('duplicates', 'Duplicates', 'asset-monitor/duplicates', self::PERMISSION_DUPLICATES);
-        $add('storage', 'Storage Analytics', 'asset-monitor/storage', self::PERMISSION_STORAGE);
-        $add('issues', 'Asset Issues', 'asset-monitor/issues', self::PERMISSION_ISSUES);
-        $add('protected', 'Protected Assets', 'asset-monitor/protected', self::PERMISSION_ASSETS);
-        $add('recycle-bin', 'Recycle Bin', 'asset-monitor/recycle-bin', self::PERMISSION_ASSETS);
-        $add('history', 'History & Reports', 'asset-monitor/history', self::PERMISSION_LOGS);
-        $add('settings', 'Settings', 'asset-monitor/settings', self::PERMISSION_SETTINGS);
+        $subnav = $this->getNavigation()->subnav();
 
         $item['label'] = Craft::t('asset-monitor', 'Asset Monitor');
         $item['subnav'] = $subnav;
+        // The section the nav item itself opens: the first the user may see.
+        $item['url'] = $subnav === [] ? $item['url'] : reset($subnav)['url'];
 
         return $item;
     }
@@ -432,6 +425,18 @@ class AssetMonitor extends Plugin
     {
         /** @var AssetList */
         return $this->get('assetList');
+    }
+
+    public function getNavigation(): Navigation
+    {
+        /** @var Navigation */
+        return $this->get('navigation');
+    }
+
+    public function getPageData(): PageData
+    {
+        /** @var PageData */
+        return $this->get('pageData');
     }
 
     public function getAssetsUi(): AssetsUi

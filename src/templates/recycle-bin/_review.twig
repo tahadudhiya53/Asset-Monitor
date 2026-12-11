@@ -2,7 +2,7 @@
 
 {% set title = 'Review cleanup'|t('asset-monitor') %}
 {% set bodyClass = 'am-page' %}
-{% set selectedSubnavItem = type.value == 'unindexed-cleanup' ? 'issues' : 'unused' %}
+{% set selectedSubnavItem = type.value == 'unindexed-cleanup' ? 'assets' : 'cleanup' %}
 {% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
 
 {% block content %}
@@ -41,7 +41,7 @@
             {{ hiddenInput('token', token) }}
             <p class="am-muted">{{ 'This dry run can be confirmed until {time}.'|t('asset-monitor', {time: amDate(operation.expiresAt)|time('short')}) }}</p>
             <button type="submit" class="btn submit" data-am-confirm="{{ 'Move {count, number} items to the recycle bin?'|t('asset-monitor', {count: eligible|length}) }}">{{ 'Move {count, number} to the recycle bin'|t('asset-monitor', {count: eligible|length}) }}</button>
-            <a class="btn" href="{{ url(type.value == 'unindexed-cleanup' ? 'asset-monitor/issues?tab=unindexed' : 'asset-monitor/unused') }}">{{ 'Cancel'|t('asset-monitor') }}</a>
+            <a class="btn" href="{{ url(type.value == 'unindexed-cleanup' ? 'asset-monitor/assets?view=issues&issue=unindexed' : 'asset-monitor/cleanup') }}">{{ 'Cancel'|t('asset-monitor') }}</a>
         </form>
     {% elseif not token %}
         <p>{{ 'This dry run belongs to another session. Make a new one to continue.'|t('asset-monitor') }}</p>

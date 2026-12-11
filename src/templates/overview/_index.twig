@@ -1,0 +1,180 @@
+{% extends '_layouts/cp' %}
+
+{#
+ # Overview: where things stand, at a glance. Each number links to the one place it is acted on
+ # (Assets, Cleanup, History). Storage details are here too, and nowhere else.
+ #}
+{% set title = 'Asset Monitor'|t('asset-monitor') %}
+{% set bodyClass = 'am-page' %}
+{% set selectedSubnavItem = 'overview' %}
+{% do view.registerAssetBundle('Tahadudhiya\\AssetMonitor\\web\\assets\\cp\\CpAsset') %}
+{% do view.registerTranslations('asset-monitor', ['{type}: {phase} ({percent}%)', 'Couldn’t load progress. Reload the page to try again.']) %}
+
+{% block actionButton %}
+    {% if canScan %}
+        <form method="post" class="flex">
+            {{ csrfInput() }}
+            {{ actionInput('asset-monitor/scan/start') }}
+            {{ redirectInput('asset-monitor') }}
+            {% if settings.frontendScanEnabled %}
+                <button type="submit" class="btn" name="type" value="frontend" {{ activeScan ? 'disabled' }}>{{ 'Crawl website'|t('asset-monitor') }}</button>
+            {% endif %}
+            {% if lastFull %}
+                <button type="submit" class="btn" name="type" value="incremental" {{ activeScan ? 'disabled' }}>{{ 'Scan changes'|t('asset-monitor') }}</button>
+            {% endif %}
+            <button type="submit" class="btn submit" name="type" value="full" {{ activeScan ? 'disabled' }}>{{ 'Full scan'|t('asset-monitor') }}</button>
+        </form>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% import 'asset-monitor/_components/macros' as m %}
+
+    {# ---------- Scan in progress, or what went wrong ---------- #}
+    {% if activeScan %}
+        {% set percent = (activeScan.phaseProgress() * 100)|round %}
+        <div class="am-panel" data-am-progress-url="{{ actionUrl('asset-monitor/overview/progress') }}" aria-live="polite">
+            <h2>{{ 'Scanning…'|t('asset-monitor') }}</h2>
+            <div class="am-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent }}" aria-label="{{ 'Scan progress'|t('asset-monitor') }}">
+                <div data-am-progress-bar style="width: {{ percent }}%"></div>
+            </div>
+            <p data-am-progress-text>{{ '{type}: {phase} ({percent}%)'|t('asset-monitor', {type: activeScan.type.label(), phase: activeScan.phase ? activeScan.phase.label() : activeScan.status.label(), percent: percent}) }}</p>
+            <p class="am-muted">{{ 'You can leave this page. The scan keeps running in Craft’s queue.'|t('asset-monitor') }}</p>
+            {% if canCancel %}
+                <form method="post">
+                    {{ csrfInput() }}
+                    {{ actionInput('asset-monitor/scan/cancel') }}
+                    {{ hiddenInput('scanId', activeScan.id) }}
+                    {{ redirectInput('asset-monitor') }}
+                    <button type="submit" class="btn" data-am-confirm="{{ 'Cancel the scan? Assets it had started on will need scanning again.'|t('asset-monitor') }}">{{ 'Cancel scan'|t('asset-monitor') }}</button>
+                </form>
+            {% endif %}
+        </div>
+    {% elseif latestScan and latestScan.status.value in ['failed', 'cancelled'] %}
+        <div class="am-notice is-error" role="status">
+            <p>{{ '{type} {status}: {error}'|t('asset-monitor', {type: latestScan.type.label(), status: latestScan.status.label()|lower, error: latestScan.error ?? ''}) }}
+                <a href="{{ url('asset-monitor/history/scans/' ~ latestScan.id) }}">{{ 'Details'|t('asset-monitor') }}</a></p>
+        </div>
+    {% endif %}
+
+    {# ---------- First steps ---------- #}
+    {% if not lastFull %}
+        <div class="am-panel">
+            <h2>{{ 'Get started'|t('asset-monitor') }}</h2>
+            <ol class="am-steps">
+                <li>{{ 'Check what is scanned and where backups go.'|t('asset-monitor') }} <a href="{{ url('asset-monitor/settings') }}">{{ 'Settings'|t('asset-monitor') }}</a></li>
+                <li>{{ 'Protect anything used outside Craft (emails, apps, other websites): nothing can detect those uses.'|t('asset-monitor') }} <a href="{{ url('asset-monitor/settings', {tab: 'protection'}) }}">{{ 'Protection rules'|t('asset-monitor') }}</a></li>
+                <li>{{ 'Run a full scan. It only reads: no asset, file or content is changed.'|t('asset-monitor') }}</li>
+                <li>{{ 'Review potentially unused assets in Cleanup. Nothing is deleted without a dry run and your confirmation, and everything removed goes to a recycle bin first.'|t('asset-monitor') }}</li>
+            </ol>
+        </div>
+    {% endif %}
+
+    {% if disabledDetectors %}
+        <div class="am-notice"><p>{{ 'These checks are turned off, so no asset can be called potentially unused: {detectors}.'|t('asset-monitor', {detectors: disabledDetectors|join(', ')}) }}</p></div>
+    {% endif %}
+    {% if overThreshold %}
+        <div class="am-notice"><p>{{ 'Asset storage is over the warning threshold set in the settings.'|t('asset-monitor') }}</p></div>
+    {% endif %}
+
+    {# ---------- At a glance: each number links to where it is acted on ---------- #}
+    {% set needsLook = totals.counts.uncertain + totals.counts.draft + totals.counts.revision %}
+    {% set issues = totals.missing + totals.inaccessible + totals.oversized.count + (issueCounts.unindexed ?? 0) %}
+    <div class="am-cards">
+        {{ m.card(totals.assets|number, 'Assets'|t('asset-monitor'), url('asset-monitor/assets'), '{size} in {volumes, number} {volumes, plural, =1{volume} other{volumes}}'|t('asset-monitor', {size: amSize(totals.bytes), volumes: totals.volumes})) }}
+        {{ m.card(totals.counts.used|number, 'Used'|t('asset-monitor'), url('asset-monitor/assets', {view: 'used'})) }}
+        {{ m.card(totals.counts.unused|number, 'Potentially unused'|t('asset-monitor'), url('asset-monitor/cleanup'), 'Could free {size}'|t('asset-monitor', {size: amSize(totals.potentialSavings)})) }}
+        {{ m.card(needsLook|number, 'Need a look'|t('asset-monitor'), url('asset-monitor/assets', {view: 'uncertain'}), 'Uncertain, drafts or revisions'|t('asset-monitor')) }}
+        {{ m.card(totals.duplicates.count|number, 'Duplicates'|t('asset-monitor'), url('asset-monitor/assets', {view: 'duplicates'}), 'Could free {size}'|t('asset-monitor', {size: amSize(totals.duplicates.savings)})) }}
+        {{ m.card(issues|number, 'Issues'|t('asset-monitor'), url('asset-monitor/assets', {view: 'issues'}), 'Missing, unreadable, oversized, unindexed'|t('asset-monitor')) }}
+        {{ m.card(amSize(totals.recycleBin.netBytes), 'Reclaimed'|t('asset-monitor'), url('asset-monitor/cleanup', {tab: 'bin'}), '{count, number} in the recycle bin'|t('asset-monitor', {count: totals.recycleBin.count})) }}
+    </div>
+
+    <p class="am-muted">
+        {% if lastScan %}
+            {{ 'Last scan: {type}, {date}. {scanned, number} of {total, number} assets scanned.'|t('asset-monitor', {type: lastScan.type.label(), date: lastScan.completedAt|datetime('short'), scanned: totals.assets - totals.counts['not-scanned'], total: totals.assets}) }}
+        {% else %}
+            {{ 'No scan has completed yet.'|t('asset-monitor') }}
+        {% endif %}
+        {% if totals.stale or pendingChanges %}{{ '{count, number} changed since and wait for a rescan.'|t('asset-monitor', {count: totals.stale + pendingChanges}) }}{% endif %}
+        <a href="{{ url('asset-monitor/history') }}">{{ 'Scan history'|t('asset-monitor') }}</a>
+    </p>
+
+    {% if withStorage %}
+        {# ---------- Charts ---------- #}
+        <div class="am-grid-2">
+            <div class="am-panel">
+                <h2>{{ 'Usage'|t('asset-monitor') }}</h2>
+                <p class="am-muted smalltext">{{ 'Every asset has one status, so these add up to the total.'|t('asset-monitor') }}</p>
+                {{ m.bars([
+                    {label: 'Used'|t('asset-monitor'), count: totals.counts.used, bytes: totals.statusBytes.used},
+                    {label: 'Potentially unused'|t('asset-monitor'), count: totals.counts.unused, bytes: totals.statusBytes.unused},
+                    {label: 'Draft only'|t('asset-monitor'), count: totals.counts.draft, bytes: totals.statusBytes.draft},
+                    {label: 'Revision only'|t('asset-monitor'), count: totals.counts.revision, bytes: totals.statusBytes.revision},
+                    {label: 'Uncertain'|t('asset-monitor'), count: totals.counts.uncertain, bytes: totals.statusBytes.uncertain},
+                    {label: 'Not scanned'|t('asset-monitor'), count: totals.counts['not-scanned'], bytes: totals.statusBytes['not-scanned']},
+                ], 'Asset usage distribution'|t('asset-monitor')) }}
+            </div>
+            <div class="am-panel">
+                <h2>{{ 'Cleanup opportunities'|t('asset-monitor') }}</h2>
+                <p class="am-muted smalltext">{{ 'These overlap: an asset can be unused, duplicated and oversized at once. Don’t add them up.'|t('asset-monitor') }}</p>
+                {{ m.bars([
+                    {label: 'Potentially unused, not protected'|t('asset-monitor'), count: totals.counts.unused, bytes: totals.potentialSavings},
+                    {label: 'Duplicate copies'|t('asset-monitor'), count: totals.duplicates.count, bytes: totals.duplicates.savings},
+                    {label: 'Oversized'|t('asset-monitor'), count: totals.oversized.count, bytes: totals.oversized.bytes},
+                ], 'Potential cleanup opportunities'|t('asset-monitor')) }}
+            </div>
+            <div class="am-panel"><h2>{{ 'By type'|t('asset-monitor') }}</h2>{{ m.bars(byKind, 'Storage by asset type'|t('asset-monitor')) }}</div>
+            <div class="am-panel"><h2>{{ 'By volume'|t('asset-monitor') }}</h2>{{ m.bars(byVolume, 'Storage by volume'|t('asset-monitor')) }}</div>
+            <div class="am-panel">
+                <h2>{{ 'Storage growth'|t('asset-monitor') }}</h2>
+                {{ m.line(history|map(s => {label: s.dateTaken, value: s.totalBytes}), 'Total asset storage over time'|t('asset-monitor')) }}
+            </div>
+            <div class="am-panel">
+                <h2>{{ 'Asset count'|t('asset-monitor') }}</h2>
+                {{ m.line(history|map(s => {label: s.dateTaken, value: s.assetCount}), 'Number of assets over time'|t('asset-monitor'), 'number') }}
+            </div>
+            <div class="am-panel">
+                <h2>{{ 'Storage reclaimed'|t('asset-monitor') }}</h2>
+                {% if reclaimedHistory|length %}
+                    {{ m.bars(reclaimedHistory, 'Original storage removed per month'|t('asset-monitor'), '') }}
+                {% else %}
+                    <p class="am-muted">{{ 'Nothing has been cleaned up yet.'|t('asset-monitor') }}</p>
+                {% endif %}
+                <p class="am-muted smalltext">{{ 'Removed from volumes: {removed}. Backups kept in the recycle bin: {backups}. Net reclaimed (permanently deleted): {net}.'|t('asset-monitor', {removed: amSize(totals.recycleBin.removedBytes), backups: amSize(totals.recycleBin.backupBytes), net: amSize(totals.recycleBin.netBytes)}) }}</p>
+            </div>
+        </div>
+
+        {# ---------- Storage details ---------- #}
+        <details class="am-panel">
+            <summary><strong>{{ 'Storage details'|t('asset-monitor') }}</strong></summary>
+            <p class="am-muted">{{ 'Sizes are the original files as Craft records them. Hosting costs aren’t shown: they depend on your provider’s prices.'|t('asset-monitor') }}</p>
+            <dl class="am-dl">
+                <dt>{{ 'Protected'|t('asset-monitor') }}</dt><dd>{{ amSize(totals.protected.bytes) }}</dd>
+                <dt>{{ 'Oversized'|t('asset-monitor') }}</dt><dd>{{ amSize(totals.oversized.bytes) }}</dd>
+                <dt>{{ 'Unindexed files'|t('asset-monitor') }}</dt><dd>{{ amSize(unindexedBytes) }}</dd>
+                <dt>{{ 'Image transforms'|t('asset-monitor') }}</dt><dd>{{ transformBytes is not null ? amSize(transformBytes) : 'Measured by the next full scan'|t('asset-monitor') }}</dd>
+                <dt>{{ 'Backups in the recycle bin'|t('asset-monitor') }}</dt><dd>{{ amSize(totals.recycleBin.backupBytes) }}</dd>
+                {% for row in extra %}<dt>{{ row.label }}</dt><dd>{{ row.bytes is not null ? amSize(row.bytes) : '—' }}{% if row.note ?? false %} <span class="am-muted">{{ row.note }}</span>{% endif %}</dd>{% endfor %}
+            </dl>
+            <div class="am-grid-2">
+                <div><h3>{{ 'By extension'|t('asset-monitor') }}</h3>{{ m.bars(byExtension, 'Storage by extension'|t('asset-monitor')) }}</div>
+                <div><h3>{{ 'Largest folders'|t('asset-monitor') }}</h3>{{ m.bars(byFolder, 'Storage by folder'|t('asset-monitor')) }}</div>
+            </div>
+            <h3>{{ 'Largest files'|t('asset-monitor') }}</h3>
+            <table class="data fullwidth am-table">
+                <thead><tr><th scope="col">{{ 'File'|t('asset-monitor') }}</th><th scope="col">{{ 'Size'|t('asset-monitor') }}</th><th scope="col">{{ 'Volume'|t('asset-monitor') }}</th><th scope="col">{{ 'Usage'|t('asset-monitor') }}</th></tr></thead>
+                <tbody>
+                    {% for row in largest %}
+                        <tr>
+                            <td><a href="{{ url('asset-monitor/assets/' ~ row.id) }}">{{ row.filename }}</a></td>
+                            <td class="nowrap">{{ amSize(row.size) }}</td>
+                            <td>{{ row.volume ? row.volume.name }}</td>
+                            <td>{{ m.status(row.usage) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </details>
+    {% endif %}
+{% endblock %}
