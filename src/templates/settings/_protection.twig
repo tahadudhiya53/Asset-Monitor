@@ -8,18 +8,18 @@
 
 {% block content %}
     {% import 'asset-monitor/_components/macros' as m %}
-    <p class="am-muted">{{ 'Assets younger than {days, number} days are always protected.'|t('asset-monitor', {days: minAge}) }} {{ 'The assets these rules protect are listed in Assets → Protected.'|t('asset-monitor') }}</p>
-    <p class="am-muted">{{ 'A protected asset is never offered for cleanup while its rule is on. Rules are checked again on the server immediately before anything is moved. Use them for assets used outside Craft (emails, apps, other websites, APIs), which nothing can detect.'|t('asset-monitor') }}</p>
+    <p class="am-intro">{{ 'Assets younger than {days, number} days are always protected.'|t('asset-monitor', {days: minAge}) }} <a href="{{ url('asset-monitor/assets', {view: 'protected'}) }}">{{ 'The assets these rules protect are listed in Assets → Protected.'|t('asset-monitor') }}</a></p>
+    <p class="am-intro">{{ 'A protected asset is never offered for cleanup while its rule is on. Rules are checked again on the server immediately before anything is moved. Use them for assets used outside Craft (emails, apps, other websites, APIs), which nothing can detect.'|t('asset-monitor') }}</p>
 
 
     {% if currentUser.can('assetMonitor:manageProtection') or currentUser.admin %}
-        <div class="am-panel">
+        <div class="am-panel am-tone-brand">
             <h2>{{ 'Add a rule'|t('asset-monitor') }}</h2>
             <form method="post" data-am-rule-form>
                 {{ csrfInput() }}
                 {{ actionInput('asset-monitor/protection/save') }}
                 {{ redirectInput('asset-monitor/settings?tab=protection') }}
-                <div class="am-filters">
+                <div class="am-form-grid">
                     <div class="field">
                         <label for="am-rule-type">{{ 'Protect'|t('asset-monitor') }}</label>
                         <div class="select"><select id="am-rule-type" name="type">
@@ -50,9 +50,11 @@
                         <label for="am-rule-expires">{{ 'Until (optional)'|t('asset-monitor') }}</label>
                         <input type="date" id="am-rule-expires" class="text" name="expiresAt">
                     </div>
+                </div>
+                <div class="am-form-foot">
+                    <p id="am-pattern-help" class="am-panel-sub">{{ 'Patterns ignore case. * matches anything but a slash, ** anything, ? one character. File name: logo-*.svg. Path: volumeHandle/brand/**. Extension: pdf, docx. Folder: brand/logos (includes subfolders).'|t('asset-monitor') }}</p>
                     <button type="submit" class="btn submit">{{ 'Add rule'|t('asset-monitor') }}</button>
                 </div>
-                <p id="am-pattern-help" class="am-muted smalltext">{{ 'Patterns ignore case. * matches anything but a slash, ** anything, ? one character. File name: logo-*.svg. Path: volumeHandle/brand/**. Extension: pdf, docx. Folder: brand/logos (includes subfolders).'|t('asset-monitor') }}</p>
             </form>
         </div>
     {% endif %}
@@ -66,26 +68,30 @@
                 {% for t in types %}<option value="{{ t.value }}" {{ type == t.value ? 'selected' }}>{{ t.label() }}</option>{% endfor %}
             </select></div>
         </div>
-        <button type="submit" class="btn">{{ 'Filter'|t('asset-monitor') }}</button>
+        <div class="am-filters-actions">
+            <a class="btn" href="{{ url('asset-monitor/settings', {tab: 'protection'}) }}">{{ 'Clear'|t('asset-monitor') }}</a>
+            <button type="submit" class="btn submit">{{ 'Filter'|t('asset-monitor') }}</button>
+        </div>
     </form>
 
     {% if rules|length %}
-        <table class="data fullwidth am-table">
+        <div class="am-table-wrap am-table-card">
+        <table class="data fullwidth am-table am-list">
             <thead><tr>
                 <th scope="col">{{ 'Rule'|t('asset-monitor') }}</th><th scope="col">{{ 'Reason'|t('asset-monitor') }}</th><th scope="col">{{ 'By'|t('asset-monitor') }}</th><th scope="col">{{ 'Added'|t('asset-monitor') }}</th><th scope="col">{{ 'Updated'|t('asset-monitor') }}</th><th scope="col">{{ 'Expires'|t('asset-monitor') }}</th><th scope="col">{{ 'Status'|t('asset-monitor') }}</th>{% if currentUser.can('assetMonitor:manageProtection') or currentUser.admin %}<th scope="col"><span class="visually-hidden">{{ 'Actions'|t('asset-monitor') }}</span></th>{% endif %}
             </tr></thead>
             <tbody>
                 {% for rule in rules %}
                     <tr>
-                        <td>{% if rule.assetId %}<a href="{{ url('asset-monitor/assets/' ~ rule.assetId) }}">{{ rule.filename ?? rule.label }}</a>{% else %}{{ rule.label }}{% endif %}</td>
-                        <td>{{ rule.reason ?? '—' }}</td>
+                        <td class="am-file">{% if rule.assetId %}<a class="am-file-name" href="{{ url('asset-monitor/assets/' ~ rule.assetId) }}">{{ rule.filename ?? rule.label }}</a>{% else %}<span class="am-file-name">{{ rule.label }}</span>{% endif %}</td>
+                        <td class="am-muted">{{ rule.reason ?? '—' }}</td>
                         <td>{{ rule.createdBy ?? '—' }}</td>
-                        <td class="nowrap">{{ amDate(rule.dateCreated)|date('short') }}</td>
-                        <td class="nowrap">{{ amDate(rule.dateUpdated)|date('short') }}</td>
-                        <td class="nowrap">{{ rule.expiresAt ? amDate(rule.expiresAt)|date('short') : '—' }}</td>
-                        <td>{{ rule.expired ? 'Expired'|t('asset-monitor') : (rule.enabled ? 'On'|t('asset-monitor') : 'Off'|t('asset-monitor')) }}</td>
+                        <td class="nowrap am-muted">{{ amDate(rule.dateCreated)|date('short') }}</td>
+                        <td class="nowrap am-muted">{{ amDate(rule.dateUpdated)|date('short') }}</td>
+                        <td class="nowrap am-muted">{{ rule.expiresAt ? amDate(rule.expiresAt)|date('short') : '—' }}</td>
+                        <td><span class="am-badge am-tone-{{ rule.expired ? 'review' : (rule.enabled ? 'used' : 'neutral') }}">{{ rule.expired ? 'Expired'|t('asset-monitor') : (rule.enabled ? 'On'|t('asset-monitor') : 'Off'|t('asset-monitor')) }}</span></td>
                         {% if currentUser.can('assetMonitor:manageProtection') or currentUser.admin %}
-                            <td class="nowrap">
+                            <td class="nowrap am-row-actions">
                                 <form method="post" class="inline">
                                     {{ csrfInput() }}
                                     {{ actionInput('asset-monitor/protection/toggle') }}
@@ -107,6 +113,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {{ m.pagination(pageInfo, 'asset-monitor/settings', {tab: 'protection', type: type}) }}
     {% else %}
         {{ m.empty('No protection rules yet.'|t('asset-monitor')) }}
