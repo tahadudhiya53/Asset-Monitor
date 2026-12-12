@@ -10,15 +10,15 @@
     unindexed: 'Unindexed files'|t('asset-monitor'),
     references: 'Broken references'|t('asset-monitor'),
 } %}
-<nav class="am-filters" aria-label="{{ 'Kinds of issue'|t('asset-monitor') }}">
+<nav class="am-chips" aria-label="{{ 'Kinds of issue'|t('asset-monitor') }}">
     {% for key, label in labels %}
-        <a class="btn small{{ key == issue ? ' active' }}" href="{{ url('asset-monitor/assets', {view: 'issues', issue: key}) }}" {{ key == issue ? 'aria-current="page"' }}>{{ label }} ({{ issueCounts[key]|number }})</a>
+        <a class="am-chip{{ key == issue ? ' is-active' }}{{ issueCounts[key] > 0 ? ' has-items' }}" href="{{ url('asset-monitor/assets', {view: 'issues', issue: key}) }}" {{ key == issue ? 'aria-current="page"' }}>{{ label }} <span class="am-chip-count">{{ issueCounts[key]|number }}</span></a>
     {% endfor %}
 </nav>
 
 {% if issue == 'unindexed' %}
 
-        <p class="am-muted">{{ 'Files in a volume’s storage with no asset in Craft. Transform folders, hidden, temporary and system files are left out. To add them to Craft, use Utilities → Asset Indexes. Files can be kept, or moved to the recycle bin after a dry run; nothing is removed automatically, and they may still be linked from outside Craft.'|t('asset-monitor') }}
+        <p class="am-intro">{{ 'Files in a volume’s storage with no asset in Craft. Transform folders, hidden, temporary and system files are left out. To add them to Craft, use Utilities → Asset Indexes. Files can be kept, or moved to the recycle bin after a dry run; nothing is removed automatically, and they may still be linked from outside Craft.'|t('asset-monitor') }}
             {% if currentUser.can('utility:asset-indexes') %}<a href="{{ url('utilities/asset-indexes') }}">{{ 'Asset Indexes'|t('asset-monitor') }}</a>{% endif %}</p>
         {% for error in storageErrors %}
             <div class="am-notice is-error"><p>{{ 'Storage could not be listed: {path} ({error})'|t('asset-monitor', {path: error.path ?: '/', error: error.detail}) }}</p></div>
@@ -26,7 +26,8 @@
         {% if files|length %}
             <form method="post" data-am-list>
                 {{ csrfInput() }}
-                <table class="data fullwidth am-table">
+                <div class="am-table-wrap am-table-card">
+                <table class="data fullwidth am-table am-list">
                     <thead><tr>
                         <th scope="col" class="am-check"><input type="checkbox" data-am-select-all aria-label="{{ 'Select all on this page'|t('asset-monitor') }}"></th>
                         <th scope="col">{{ 'Path'|t('asset-monitor') }}</th><th scope="col">{{ 'Volume'|t('asset-monitor') }}</th><th scope="col">{{ 'Size'|t('asset-monitor') }}</th><th scope="col">{{ 'File date'|t('asset-monitor') }}</th><th scope="col">{{ 'Status'|t('asset-monitor') }}</th>
@@ -44,6 +45,8 @@
                         {% endfor %}
                     </tbody>
                 </table>
+                </div>
+                {{ m.pagination(pageInfo, 'asset-monitor/assets', {view: 'issues', issue: 'unindexed'}) }}
                 <div class="am-bulk">
                     <span class="am-bulk-count" data-am-count aria-live="polite"></span>
                     {% if canKeep %}
@@ -55,22 +58,23 @@
                     {% endif %}
                 </div>
             </form>
-            {{ m.pagination(pageInfo, 'asset-monitor/assets', {view: 'issues', issue: 'unindexed'}) }}
         {% else %}
             {{ m.empty('No unindexed files found. Full scans list storage when finding unindexed files is turned on.'|t('asset-monitor')) }}
         {% endif %}
 {% elseif issue == 'references' %}
-    <p class="am-muted">{{ 'Reference tags or asset URLs in content and templates that lead to no asset: probably broken links or images.'|t('asset-monitor') }}</p>
+    <p class="am-intro">{{ 'Reference tags or asset URLs in content and templates that lead to no asset: probably broken links or images.'|t('asset-monitor') }}</p>
     {% if references|length %}
-        <table class="data fullwidth">
+        <div class="am-table-wrap am-table-card">
+        <table class="data fullwidth am-table am-list">
             <thead><tr><th scope="col">{{ 'Reference'|t('asset-monitor') }}</th><th scope="col">{{ 'Where'|t('asset-monitor') }}</th><th scope="col">{{ 'Last found'|t('asset-monitor') }}</th></tr></thead>
             <tbody>{% for reference in references %}<tr><td class="am-mono">{{ reference.path }}</td><td>{{ reference.location }}</td><td class="nowrap">{{ amDate(reference.dateUpdated)|datetime('short') }}</td></tr>{% endfor %}</tbody>
         </table>
+        </div>
     {% else %}
         {{ m.empty('No broken references found.'|t('asset-monitor')) }}
     {% endif %}
 {% else %}
-    <p class="am-muted">
+    <p class="am-intro">
         {% switch issue %}
             {% case 'missing' %}{{ 'Assets whose file the filesystem says isn’t there. Replace the file in Craft, or delete the asset there if it is no longer needed. Nothing is deleted automatically.'|t('asset-monitor') }}
             {% case 'inaccessible' %}{{ 'Permission problems, storage errors and network failures. These assets are uncertain, never unused.'|t('asset-monitor') }}
