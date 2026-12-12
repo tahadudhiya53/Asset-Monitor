@@ -10,14 +10,17 @@
     {% endif %}
 
     <div class="am-cards">
-        {{ m.card(totals.counts.unused|number, 'Potentially unused'|t('asset-monitor')) }}
-        {{ m.card(amSize(totals.potentialSavings), 'Potential savings'|t('asset-monitor'), null, 'Excludes protected assets'|t('asset-monitor')) }}
-        {{ m.card(lastFull ? lastFull.completedAt|datetime('short') : 'Never'|t('asset-monitor'), 'Last full scan'|t('asset-monitor')) }}
-        {{ m.card('{hours, number} h'|t('asset-monitor', {hours: settings.maxScanAgeHours}), 'Results older than this need a rescan'|t('asset-monitor')) }}
-        {{ m.card('{days, number} days'|t('asset-monitor', {days: settings.minAssetAgeDays}), 'Minimum age for cleanup'|t('asset-monitor')) }}
+        {{ m.card(totals.counts.unused|number, 'Potentially unused'|t('asset-monitor'), null, null, 'unused', totals.counts.unused == 0) }}
+        {{ m.card(amSize(totals.potentialSavings), 'Potential savings'|t('asset-monitor'), null, 'Excludes protected assets'|t('asset-monitor'), 'reclaimed', totals.potentialSavings == 0) }}
     </div>
 
-    <p class="am-muted">{{ 'To clean up: select assets, then Review cleanup. You will see a dry run with every asset’s eligibility; only after you confirm are eligible assets backed up, verified and moved to the recycle bin, each checked again first. Nothing is deleted automatically.'|t('asset-monitor') }}</p>
+    <dl class="am-facts">
+        <div class="am-tone-{{ lastFull ? 'used' : 'review' }}"><dt><span class="am-dot" aria-hidden="true"></span>{{ 'Last full scan'|t('asset-monitor') }}</dt><dd>{{ lastFull ? lastFull.completedAt|datetime('short') : 'Never'|t('asset-monitor') }}</dd></div>
+        <div class="am-tone-review"><dt><span class="am-dot" aria-hidden="true"></span>{{ 'Results older than this need a rescan'|t('asset-monitor') }}</dt><dd>{{ '{hours, number} h'|t('asset-monitor', {hours: settings.maxScanAgeHours}) }}</dd></div>
+        <div class="am-tone-brand"><dt><span class="am-dot" aria-hidden="true"></span>{{ 'Minimum age for cleanup'|t('asset-monitor') }}</dt><dd>{{ '{days, number} days'|t('asset-monitor', {days: settings.minAssetAgeDays}) }}</dd></div>
+    </dl>
+
+    <div class="am-notice is-info" role="note"><p>{{ 'To clean up: select assets, then Review cleanup. You will see a dry run with every asset’s eligibility; only after you confirm are eligible assets backed up, verified and moved to the recycle bin, each checked again first. Nothing is deleted automatically.'|t('asset-monitor') }}</p></div>
 
     {% include 'asset-monitor/_components/filters' with {path: 'asset-monitor/cleanup', keep: {tab: 'unused'}} %}
     {% include 'asset-monitor/_components/asset-table' with {path: 'asset-monitor/cleanup', criteria: criteria|merge({tab: 'unused'}), unused: true, redirect: craft.app.request.url, emptyMessage: lastFull ? 'No potentially unused assets match.'|t('asset-monitor') : 'Run a full scan to find potentially unused assets.'|t('asset-monitor')} %}

@@ -1,15 +1,15 @@
 {# Cleanup → Recycle bin. Variables from PageData::recycleBin(). #}
 {% import 'asset-monitor/_components/macros' as m %}
-    <p class="am-muted">{{ 'Assets moved here were backed up (and the backup verified) before their file was removed. Items are kept for {days, number} days and are only deleted for good when someone with permission does so{auto}.'|t('asset-monitor', {days: settings.recycleRetentionDays, auto: settings.autoPurge ? ' ' ~ 'or the scheduled purge runs'|t('asset-monitor') : ''}) }}</p>
+    <p class="am-intro">{{ 'Assets moved here were backed up (and the backup verified) before their file was removed. Items are kept for {days, number} days and are only deleted for good when someone with permission does so{auto}.'|t('asset-monitor', {days: settings.recycleRetentionDays, auto: settings.autoPurge ? ' ' ~ 'or the scheduled purge runs'|t('asset-monitor') : ''}) }}</p>
     {% if softDeleteDays > 0 and softDeleteDays < settings.recycleRetentionDays %}
         <div class="am-notice"><p>{{ 'Craft removes trashed elements after {days, number} days (softDeleteDuration). After that, items can only be restored as new assets, without their relations.'|t('asset-monitor', {days: softDeleteDays}) }}</p></div>
     {% endif %}
 
     <div class="am-cards">
-        {{ m.card(binTotals.count|number, 'Items'|t('asset-monitor')) }}
-        {{ m.card(amSize(binTotals.backupBytes), 'Backup storage used'|t('asset-monitor')) }}
-        {{ m.card(amSize(binTotals.removedBytes), 'Original storage removed'|t('asset-monitor')) }}
-        {{ m.card(amSize(binTotals.netBytes), 'Net reclaimed'|t('asset-monitor'), null, 'Permanently deleted'|t('asset-monitor')) }}
+        {{ m.card(binTotals.count|number, 'Items'|t('asset-monitor'), null, null, 'brand', binTotals.count == 0) }}
+        {{ m.card(amSize(binTotals.backupBytes), 'Backup storage used'|t('asset-monitor'), null, null, 'revision', binTotals.backupBytes == 0) }}
+        {{ m.card(amSize(binTotals.removedBytes), 'Original storage removed'|t('asset-monitor'), null, null, 'unused', binTotals.removedBytes == 0) }}
+        {{ m.card(amSize(binTotals.netBytes), 'Net reclaimed'|t('asset-monitor'), null, 'Permanently deleted'|t('asset-monitor'), 'reclaimed', binTotals.netBytes == 0) }}
     </div>
 
     <form method="get" action="{{ url('asset-monitor/cleanup') }}" class="am-filters" data-am-filters role="search">
@@ -59,6 +59,7 @@
                     {% endfor %}
                 </tbody>
             </table>
+            {{ m.pagination(pageInfo, 'asset-monitor/cleanup', filters|merge({tab: 'bin'})) }}
             <div class="am-bulk">
                 <span class="am-bulk-count" data-am-count aria-live="polite"></span>
                 {% if canRestore %}
@@ -70,7 +71,6 @@
                 {% endif %}
             </div>
         </form>
-        {{ m.pagination(pageInfo, 'asset-monitor/cleanup', filters|merge({tab: 'bin'})) }}
     {% else %}
         {{ m.empty('The recycle bin is empty.'|t('asset-monitor')) }}
     {% endif %}
