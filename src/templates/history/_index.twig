@@ -17,8 +17,8 @@
         {% if exportTypes|length %}
             <div class="am-panel">
                 <h2>{{ 'Create a report'|t('asset-monitor') }}</h2>
-                <p class="am-muted">{{ 'CSV files open in any spreadsheet. Cells that look like formulas are written as text. Large reports are prepared in the background and listed below; they are kept privately and only you can download them.'|t('asset-monitor') }}</p>
-                <form method="post" class="am-filters">
+                <p class="am-panel-sub">{{ 'CSV files open in any spreadsheet. Cells that look like formulas are written as text. Large reports are prepared in the background and listed below; they are kept privately and only you can download them.'|t('asset-monitor') }}</p>
+                <form method="post" class="am-inline-form">
                     {{ csrfInput() }}
                     {{ actionInput('asset-monitor/reports/create') }}
                     <div class="field">
@@ -30,13 +30,13 @@
                     <button type="submit" class="btn submit">{{ 'Download'|t('asset-monitor') }}</button>
                     <button type="submit" class="btn" name="background" value="1">{{ 'Prepare in the background'|t('asset-monitor') }}</button>
                 </form>
-                <p class="am-muted smalltext">{{ 'ZIP files of selected assets are made from the asset lists (select assets, then Download ZIP).'|t('asset-monitor') }}</p>
+                <p class="am-panel-sub">{{ 'ZIP files of selected assets are made from the asset lists (select assets, then Download ZIP).'|t('asset-monitor') }}</p>
             </div>
         {% endif %}
         {% if canSend %}
             <div class="am-panel">
                 <h2>{{ 'Email summary'|t('asset-monitor') }}</h2>
-                <p class="am-muted">{{ 'Sent with Craft’s email settings to the recipients in Asset Monitor’s settings, on the schedule chosen there.'|t('asset-monitor') }}</p>
+                <p class="am-panel-sub">{{ 'Sent with Craft’s email settings to the recipients in Asset Monitor’s settings, on the schedule chosen there.'|t('asset-monitor') }}</p>
                 <form method="post">
                     {{ csrfInput() }}
                     {{ actionInput('asset-monitor/reports/send') }}
@@ -48,13 +48,14 @@
         <div class="am-panel">
             <h2>{{ 'Your exports'|t('asset-monitor') }}</h2>
             {% if exports|length %}
-                <table class="data fullwidth">
+                <div class="am-table-wrap am-table-card">
+                <table class="data fullwidth am-table am-list">
                     <thead><tr><th scope="col">{{ 'Report'|t('asset-monitor') }}</th><th scope="col">{{ 'Status'|t('asset-monitor') }}</th><th scope="col">{{ 'Rows'|t('asset-monitor') }}</th><th scope="col">{{ 'Size'|t('asset-monitor') }}</th><th scope="col">{{ 'Created'|t('asset-monitor') }}</th><th scope="col">{{ 'Expires'|t('asset-monitor') }}</th><th scope="col"><span class="visually-hidden">{{ 'Download'|t('asset-monitor') }}</span></th></tr></thead>
                     <tbody>
                         {% for export in exports %}
                             {% set status = amEnum('ExportStatus', export.status) %}
                             <tr>
-                                <td>{{ amEnum('ExportType', export.type).label() }}</td>
+                                <td><strong>{{ amEnum('ExportType', export.type).label() }}</strong></td>
                                 <td>{{ status ? m.label(status) : export.status }}{% if export.error %}<div class="am-reason">{{ export.error }}</div>{% endif %}</td>
                                 <td>{{ export.rowCount is not null ? export.rowCount|number : '—' }}</td>
                                 <td>{{ export.size ? amSize(export.size) : '—' }}</td>
@@ -65,8 +66,9 @@
                         {% endfor %}
                     </tbody>
                 </table>
+                </div>
             {% else %}
-                <p class="am-muted">{{ 'No exports yet.'|t('asset-monitor') }}</p>
+                <p class="am-empty">{{ 'No exports yet.'|t('asset-monitor') }}</p>
             {% endif %}
         </div>
     {% else %}
@@ -121,25 +123,28 @@
                     <div class="select"><select id="am-volume" name="volumeId"><option value="">{{ 'All'|t('asset-monitor') }}</option>{% for v in volumes %}<option value="{{ v.id }}" {{ filters.volumeId == v.id ? 'selected' }}>{{ v.name }}</option>{% endfor %}</select></div>
                 </div>
             {% endif %}
-            <button type="submit" class="btn">{{ 'Filter'|t('asset-monitor') }}</button>
+            <div class="am-filters-actions">
+                <a class="btn" href="{{ url('asset-monitor/history', {tab: tab}) }}">{{ 'Clear'|t('asset-monitor') }}</a>
+                <button type="submit" class="btn submit">{{ 'Filter'|t('asset-monitor') }}</button>
+            </div>
         </form>
 
         {% if rows|length %}
-            <div class="am-table-wrap">
-                <table class="data fullwidth am-table">
+            <div class="am-table-wrap am-table-card">
+                <table class="data fullwidth am-table am-list">
                     {% if tab == 'scans' %}
                         <thead><tr><th scope="col">#</th><th scope="col">{{ 'Type'|t('asset-monitor') }}</th><th scope="col">{{ 'Status'|t('asset-monitor') }}</th><th scope="col">{{ 'Assets'|t('asset-monitor') }}</th><th scope="col">{{ 'Warnings'|t('asset-monitor') }}</th><th scope="col">{{ 'Errors'|t('asset-monitor') }}</th><th scope="col">{{ 'Started'|t('asset-monitor') }}</th><th scope="col">{{ 'Duration'|t('asset-monitor') }}</th></tr></thead>
                         <tbody>
                             {% for row in rows %}
                                 <tr>
-                                    <td><a href="{{ url('asset-monitor/history/scans/' ~ row.id) }}">{{ row.id }}</a></td>
-                                    <td>{{ amEnum('ScanType', row.type).label() }}</td>
+                                    <td><a class="am-id" href="{{ url('asset-monitor/history/scans/' ~ row.id) }}">#{{ row.id }}</a></td>
+                                    <td><strong>{{ amEnum('ScanType', row.type).label() }}</strong></td>
                                     <td>{{ m.label(amEnum('ScanStatus', row.status)) }}</td>
-                                    <td>{{ row.processedItems|number }}</td>
-                                    <td>{{ row.warningCount|number }}</td>
-                                    <td>{{ row.errorCount|number }}</td>
-                                    <td class="nowrap">{{ row.startedAt ? amDate(row.startedAt)|datetime('short') : '—' }}</td>
-                                    <td>{{ row.durationSeconds is not null ? '{seconds, number} s'|t('asset-monitor', {seconds: row.durationSeconds}) : '—' }}</td>
+                                    <td class="am-size">{{ row.processedItems|number }}</td>
+                                    <td><span class="am-count am-tone-review{{ row.warningCount == 0 ? ' is-zero' }}">{{ row.warningCount|number }}</span></td>
+                                    <td><span class="am-count am-tone-issue{{ row.errorCount == 0 ? ' is-zero' }}">{{ row.errorCount|number }}</span></td>
+                                    <td class="nowrap am-muted">{{ row.startedAt ? amDate(row.startedAt)|datetime('short') : '—' }}</td>
+                                    <td class="nowrap am-muted">{{ row.durationSeconds is not null ? '{seconds, number} s'|t('asset-monitor', {seconds: row.durationSeconds}) : '—' }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -148,15 +153,15 @@
                         <tbody>
                             {% for row in rows %}
                                 <tr>
-                                    <td><a href="{{ url('asset-monitor/history/operations/' ~ row.id) }}">{{ row.id }}</a></td>
-                                    <td>{{ amEnum('OperationType', row.type).label() }}</td>
+                                    <td><a class="am-id" href="{{ url('asset-monitor/history/operations/' ~ row.id) }}">#{{ row.id }}</a></td>
+                                    <td><strong>{{ amEnum('OperationType', row.type).label() }}</strong></td>
                                     <td>{{ m.label(amEnum('OperationStatus', row.status)) }}</td>
-                                    <td>{{ row.succeeded|number }}</td>
-                                    <td>{{ row.failed|number }}</td>
-                                    <td>{{ row.skipped|number }}</td>
-                                    <td>{{ amSize(row.bytes) }}</td>
+                                    <td><span class="am-count am-tone-used{{ row.succeeded == 0 ? ' is-zero' }}">{{ row.succeeded|number }}</span></td>
+                                    <td><span class="am-count am-tone-issue{{ row.failed == 0 ? ' is-zero' }}">{{ row.failed|number }}</span></td>
+                                    <td><span class="am-count am-tone-review{{ row.skipped == 0 ? ' is-zero' }}">{{ row.skipped|number }}</span></td>
+                                    <td class="nowrap am-size">{{ amSize(row.bytes) }}</td>
                                     <td>{{ row.userName ?? '—' }}</td>
-                                    <td class="nowrap">{{ amDate(row.dateCreated)|datetime('short') }}</td>
+                                    <td class="nowrap am-muted">{{ amDate(row.dateCreated)|datetime('short') }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -165,9 +170,9 @@
                         <tbody>
                             {% for row in rows %}
                                 <tr>
-                                    <td class="nowrap">{{ amDate(row.dateCreated)|datetime('short') }}</td>
-                                    <td class="am-mono">{{ row.action }}</td>
-                                    <td>{{ row.status }}</td>
+                                    <td class="nowrap am-muted">{{ amDate(row.dateCreated)|datetime('short') }}</td>
+                                    <td><span class="am-kind am-mono">{{ row.action }}</span></td>
+                                    <td><span class="am-badge am-tone-{{ {success: 'used', failed: 'issue', skipped: 'review'}[row.status] ?? 'neutral' }}">{{ row.status }}</span></td>
                                     <td>
                                         {{ row.message }}
                                         {% if row.assetId %} <a href="{{ url('asset-monitor/assets/' ~ row.assetId) }}">#{{ row.assetId }}</a>{% endif %}
@@ -175,7 +180,7 @@
                                         {% if row.scanId %} <a href="{{ url('asset-monitor/history/scans/' ~ row.scanId) }}">{{ 'scan {id}'|t('asset-monitor', {id: row.scanId}) }}</a>{% endif %}
                                     </td>
                                     <td>{{ row.userName ?? '—' }}</td>
-                                    <td>{{ row.bytes ? amSize(row.bytes) : '' }}</td>
+                                    <td class="nowrap am-size">{{ row.bytes ? amSize(row.bytes) : '' }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -188,12 +193,14 @@
         {% endif %}
 
         {% if tab == 'scans' and snapshots|length %}
-            <div class="am-panel">
+            <div class="am-panel am-section">
                 <h2>{{ 'Storage snapshots'|t('asset-monitor') }}</h2>
-                <table class="data fullwidth">
+                <div class="am-table-wrap">
+                <table class="data fullwidth am-table am-list">
                     <thead><tr><th scope="col">{{ 'Date'|t('asset-monitor') }}</th><th scope="col">{{ 'Assets'|t('asset-monitor') }}</th><th scope="col">{{ 'Storage'|t('asset-monitor') }}</th><th scope="col">{{ 'Potentially unused'|t('asset-monitor') }}</th><th scope="col">{{ 'Duplicate savings'|t('asset-monitor') }}</th><th scope="col">{{ 'Reclaimed'|t('asset-monitor') }}</th></tr></thead>
                     <tbody>{% for s in snapshots %}<tr><td>{{ s.dateTaken }}</td><td>{{ s.assetCount|number }}</td><td>{{ amSize(s.totalBytes) }}</td><td>{{ amSize(s.unusedBytes) }}</td><td>{{ amSize(s.duplicateBytes) }}</td><td>{{ amSize(s.reclaimedBytes) }}</td></tr>{% endfor %}</tbody>
                 </table>
+                </div>
             </div>
         {% endif %}
     {% endif %}
