@@ -1,7 +1,7 @@
 {# Usage evidence rows. Variables: rows (from Usages::present()), showAsset. #}
 {% import 'asset-monitor/_components/macros' as m %}
-<div class="am-table-wrap">
-    <table class="data fullwidth am-table">
+<div class="am-table-wrap am-table-card">
+    <table class="data fullwidth am-table am-list">
         <thead>
             <tr>
                 {% if showAsset %}<th scope="col">{{ 'Asset'|t('asset-monitor') }}</th>{% endif %}
@@ -21,19 +21,19 @@
                     {% if showAsset %}<td><a href="{{ url('asset-monitor/assets/' ~ row.assetId) }}">{{ row.filename ?? ('#' ~ row.assetId) }}</a></td>{% endif %}
                     <td>
                         {% if row.title %}
-                            {% if row.cpEditUrl %}<a href="{{ row.cpEditUrl }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}
+                            {% if row.cpEditUrl %}<a class="am-file-name" href="{{ row.cpEditUrl }}">{{ row.title }}</a>{% else %}<span class="am-file-name">{{ row.title }}</span>{% endif %}
                             {% if row.elementType %}<div class="am-muted smalltext">{{ row.elementType }}{% if row.nestedIn %} — {{ 'in {block}'|t('asset-monitor', {block: row.nestedIn}) }}{% endif %}</div>{% endif %}
                         {% elseif row.location %}
                             <span class="am-mono">{{ row.location }}</span>
                         {% else %}—{% endif %}
                     </td>
-                    <td>{{ row.sourceType.label() }}</td>
+                    <td><span class="am-kind">{{ row.sourceType.label() }}</span></td>
                     <td>{{ row.fieldName ?? '—' }}{% if row.fieldHandle %} <span class="am-muted smalltext">({{ row.fieldHandle }})</span>{% endif %}</td>
                     <td>{{ row.site ?? 'All'|t('asset-monitor') }}</td>
                     <td>{{ row.sourceState.label() }}</td>
                     <td>{{ row.context ?? row.method }}</td>
-                    <td>{{ row.confidence.label() }}</td>
-                    <td class="nowrap">{{ amDate(row.lastDetected)|datetime('short') }}</td>
+                    <td><span class="am-badge am-tone-{{ {high: 'used', medium: 'review', low: 'issue'}[row.confidence.value] ?? 'neutral' }}">{{ row.confidence.label() }}</span></td>
+                    <td class="nowrap am-muted">{{ amDate(row.lastDetected)|datetime('short') }}</td>
                 </tr>
             {% endfor %}
         </tbody>

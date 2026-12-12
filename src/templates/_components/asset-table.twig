@@ -5,8 +5,8 @@
         {{ csrfInput() }}
         {{ actionInput('asset-monitor/assets/bulk') }}
         {{ redirectInput(redirect ?? path) }}
-        <div class="am-table-wrap">
-            <table class="data fullwidth am-table">
+        <div class="am-table-wrap am-table-card">
+            <table class="data fullwidth am-table am-list">
                 <caption class="visually-hidden">{{ 'Assets'|t('asset-monitor') }}</caption>
                 <thead>
                     <tr>
@@ -23,31 +23,33 @@
                 </thead>
                 <tbody>
                     {% for row in page.rows %}
-                        <tr>
+                        <tr class="am-row">
                             <td class="am-check"><input type="checkbox" name="assetIds[]" value="{{ row.id }}" data-am-item aria-label="{{ 'Select {file}'|t('asset-monitor', {file: row.filename}) }}"></td>
                             <td>{{ m.thumb(row.asset, row.extension) }}</td>
-                            <td>
-                                <a href="{{ url('asset-monitor/assets/' ~ row.id) }}">{{ row.filename }}</a>
-                                {% if row.asset and row.asset.title and row.asset.title != row.filename %}<div class="am-muted smalltext">{{ row.asset.title }}</div>{% endif %}
-                                <div class="am-muted smalltext">{{ row.asset ? row.asset.kind|capitalize }}</div>
+                            <td class="am-file">
+                                <a class="am-file-name" href="{{ url('asset-monitor/assets/' ~ row.id) }}">{{ row.filename }}</a>
+                                <div class="am-file-meta">
+                                    {% if row.asset %}<span class="am-kind">{{ row.asset.kind|capitalize }}</span>{% endif %}
+                                    {% if row.asset and row.asset.title and row.asset.title != row.filename %}<span>{{ row.asset.title }}</span>{% endif %}
+                                </div>
                             </td>
-                            <td class="nowrap">{{ amSize(row.size) }}</td>
-                            <td>{{ row.volume ? row.volume.name : '—' }}<div class="am-muted smalltext">/{{ row.folderPath }}</div></td>
+                            <td class="nowrap am-size">{{ amSize(row.size) }}</td>
+                            <td>{{ row.volume ? row.volume.name : '—' }}<div class="am-path">/{{ row.folderPath }}</div></td>
                             <td>
                                 {{ m.status(row.usage) }}
                                 <div class="am-reason">{{ row.reason }}</div>
                             </td>
-                            <td>{{ (row.liveUsageCount ?? 0)|number }}{% if (row.usageCount ?? 0) > (row.liveUsageCount ?? 0) %} <span class="am-muted smalltext">({{ 'of {count, number}'|t('asset-monitor', {count: row.usageCount}) }})</span>{% endif %}</td>
+                            <td class="nowrap"><span class="am-count{{ (row.liveUsageCount ?? 0) == 0 ? ' is-zero' }}">{{ (row.liveUsageCount ?? 0)|number }}</span>{% if (row.usageCount ?? 0) > (row.liveUsageCount ?? 0) %} <span class="am-muted smalltext">({{ 'of {count, number}'|t('asset-monitor', {count: row.usageCount}) }})</span>{% endif %}</td>
                             <td>{{ m.flags(row) }}</td>
-                            <td class="nowrap">{{ row.dateScanned ? amDate(row.dateScanned)|datetime('short') : '—' }}</td>
+                            <td class="nowrap am-muted">{{ row.dateScanned ? amDate(row.dateScanned)|datetime('short') : '—' }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        {{ m.pagination({total: page.total, page: page.page, pageSize: page.pageSize, pageCount: page.pageCount}, path, criteria) }}
         {{ m.bulkBar(can, categories, unused ?? false) }}
     </form>
-    {{ m.pagination({total: page.total, page: page.page, pageSize: page.pageSize, pageCount: page.pageCount}, path, criteria) }}
 {% else %}
     {{ m.empty(emptyMessage ?? 'No assets match these filters.'|t('asset-monitor')) }}
 {% endif %}
