@@ -1,13 +1,13 @@
 {# Assets → Duplicates: groups of identical files. Variables from PageData::duplicates(). #}
     {% import 'asset-monitor/_components/macros' as m %}
-    <p class="am-muted">{{ 'Files with exactly the same content (SHA-256), whatever their names, folders or volumes. Only files that share their size with another are hashed. Nothing is deleted here: keep one copy, point references at it, then clean up the rest from Unused Assets.'|t('asset-monitor') }}</p>
+    <p class="am-intro">{{ 'Files with exactly the same content (SHA-256), whatever their names, folders or volumes. Only files that share their size with another are hashed. Nothing is deleted here: keep one copy, point references at it, then clean up the rest from Unused Assets.'|t('asset-monitor') }}</p>
     {% if not hashingOn %}
         <div class="am-notice"><p>{{ 'Duplicate detection is turned off in the settings.'|t('asset-monitor') }}</p></div>
     {% endif %}
 
     <div class="am-cards">
-        {{ m.card(pageInfo.total|number, 'Groups'|t('asset-monitor')) }}
-        {{ m.card(amSize(totalSavings), 'Potential savings'|t('asset-monitor'), null, 'Keeping one copy of each'|t('asset-monitor')) }}
+        {{ m.card(pageInfo.total|number, 'Groups'|t('asset-monitor'), null, null, 'duplicate', pageInfo.total == 0) }}
+        {{ m.card(amSize(totalSavings), 'Potential savings'|t('asset-monitor'), null, 'Keeping one copy of each'|t('asset-monitor'), 'reclaimed', totalSavings == 0) }}
     </div>
 
     <form method="get" action="{{ url('asset-monitor/assets') }}" class="am-filters" data-am-filters>
@@ -23,10 +23,13 @@
     </form>
 
     {% for group in groups %}
-        <div class="am-panel">
-            <h3><a href="{{ url('asset-monitor/assets/duplicates/' ~ group.contentHash) }}">{{ '{count, number} copies of {size}'|t('asset-monitor', {count: group.members|length, size: amSize(group.size)}) }}</a>
-                <span class="am-muted smalltext">— {{ 'could save {size}'|t('asset-monitor', {size: amSize(group.savings)}) }}</span></h3>
-            <table class="data fullwidth am-table">
+        <div class="am-panel am-group am-tone-duplicate">
+            <div class="am-group-head">
+                <h3><a href="{{ url('asset-monitor/assets/duplicates/' ~ group.contentHash) }}">{{ '{count, number} copies of {size}'|t('asset-monitor', {count: group.members|length, size: amSize(group.size)}) }}</a></h3>
+                <span class="am-badge am-tone-reclaimed">{{ 'could save {size}'|t('asset-monitor', {size: amSize(group.savings)}) }}</span>
+            </div>
+            <div class="am-table-wrap">
+            <table class="data fullwidth am-table am-list">
                 <thead><tr><th scope="col"><span class="visually-hidden">{{ 'Preview'|t('asset-monitor') }}</span></th><th scope="col">{{ 'File'|t('asset-monitor') }}</th><th scope="col">{{ 'Volume / folder'|t('asset-monitor') }}</th><th scope="col">{{ 'References'|t('asset-monitor') }}</th><th scope="col">{{ 'Protected'|t('asset-monitor') }}</th><th scope="col">{{ 'Suggestion'|t('asset-monitor') }}</th></tr></thead>
                 <tbody>
                     {% for member in group.members %}
@@ -36,11 +39,12 @@
                             <td>{{ member.asset.volume.name }} <span class="am-muted smalltext">/{{ member.asset.folderPath }}</span></td>
                             <td>{{ member.liveUsageCount|number }}</td>
                             <td>{{ member.isProtected ? 'Yes'|t('asset-monitor') : 'No'|t('asset-monitor') }}</td>
-                            <td>{% if member.assetId == group.primaryId %}<strong>{{ 'Keep'|t('asset-monitor') }}</strong>{% endif %}</td>
+                            <td>{% if member.assetId == group.primaryId %}<span class="am-badge am-tone-used">{{ 'Keep'|t('asset-monitor') }}</span>{% endif %}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
     {% else %}
         {{ m.empty('No duplicates found. Duplicates are found by full scans.'|t('asset-monitor')) }}

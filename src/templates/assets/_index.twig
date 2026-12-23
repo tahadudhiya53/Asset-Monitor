@@ -21,7 +21,7 @@
     {% elseif assetView == 'issues' %}
         {% include 'asset-monitor/assets/_issues' %}
     {% else %}
-        <p class="am-muted">
+        <p class="am-intro">
             {% switch assetView %}
                 {% case 'used' %}{{ 'Assets referenced by current content, templates, the website or another check.'|t('asset-monitor') }}
                 {% case 'review' %}{{ 'Assets only drafts or earlier revisions use. They are never cleaned up while those exist.'|t('asset-monitor') }}

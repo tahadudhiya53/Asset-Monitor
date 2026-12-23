@@ -348,6 +348,7 @@ return [
     'Modified from' => 'Modified from',
     'Modified to' => 'Modified to',
     'Monthly' => 'Monthly',
+    'More filters' => 'More filters',
     'Most assets per cleanup' => 'Most assets per cleanup',
     'Most files per ZIP' => 'Most files per ZIP',
     'Most pages' => 'Most pages',

@@ -33,18 +33,63 @@
     {% endif %}
 {% endmacro %}
 
+{# A large preview for detail pages, under the same rules as thumb(). #}
+{% macro preview(asset) %}
+    {% if asset and asset.kind == 'image' and asset.extension|lower != 'svg' %}
+        <img class="am-preview" src="{{ craft.app.assets.getThumbUrl(asset, 320, 320) }}" alt="" width="160" height="160">
+    {% else %}
+        <span class="am-preview am-preview-ext" aria-hidden="true">{{ (asset ? asset.extension : '')|slice(0, 4) }}</span>
+    {% endif %}
+{% endmacro %}
+
 {% macro size(bytes) %}{{ amSize(bytes) }}{% endmacro %}
 
-{% macro card(value, label, url = null, note = null) %}
+{# A number card. `tone` (brand, used, unused, review, duplicate, issue, reclaimed) colours its
+   accent; `quiet` tones it down when there is nothing to act on. The label always carries the meaning. #}
+{% macro card(value, label, url = null, note = null, tone = null, quiet = false) %}
+    {% set class = 'am-card' ~ (tone ? ' am-tone-' ~ tone) ~ (quiet ? ' is-quiet') %}
     {% set content %}
+        <span class="am-card-label"><span class="am-dot" aria-hidden="true"></span><span class="am-card-label-text" title="{{ label }}">{{ label }}</span></span>
         <span class="am-card-value">{{ value }}</span>
-        <span class="am-card-label">{{ label }}</span>
         {% if note %}<span class="am-card-note">{{ note }}</span>{% endif %}
     {% endset %}
     {% if url %}
-        <a class="am-card" href="{{ url }}">{{ content }}</a>
+        <a class="{{ class }}" href="{{ url }}">{{ content }}</a>
     {% else %}
-        <div class="am-card">{{ content }}</div>
+        <div class="{{ class }}">{{ content }}</div>
+    {% endif %}
+{% endmacro %}
+
+{# One stacked bar of parts that add up to a whole (by count), with a legend that is also a table. #}
+{% macro stack(rows, caption) %}
+    {% set total = rows|reduce((sum, r) => sum + r.count, 0) %}
+    {% if total > 0 %}
+        <div class="am-stack" role="img" aria-label="{{ caption }}">
+            {% for row in rows|filter(r => r.count > 0) %}
+                <span class="am-stack-part am-tone-{{ row.tone }}" style="width: {{ (row.count / total * 100)|round(2) }}%" title="{{ row.label }}: {{ row.count|number }}"></span>
+            {% endfor %}
+        </div>
+        <table class="am-legend">
+            <caption class="visually-hidden">{{ caption }}</caption>
+            <thead class="visually-hidden">
+                <tr><th scope="col">{{ 'Name'|t('asset-monitor') }}</th><th scope="col">{{ 'Assets'|t('asset-monitor') }}</th><th scope="col">{{ 'Share'|t('asset-monitor') }}</th><th scope="col">{{ 'Size'|t('asset-monitor') }}</th></tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr class="am-tone-{{ row.tone }}{{ row.count == 0 ? ' is-quiet' }}">
+                        <th scope="row">
+                            <span class="am-swatch" aria-hidden="true"></span>
+                            {% if row.url ?? false %}<a href="{{ row.url }}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}
+                        </th>
+                        <td class="am-num am-strong">{{ row.count|number }}</td>
+                        <td class="am-num">{{ (row.count / total * 100)|round(1) }}%</td>
+                        <td class="am-num">{{ amSize(row.bytes) }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="am-muted">{{ 'Nothing to show yet.'|t('asset-monitor') }}</p>
     {% endif %}
 {% endmacro %}
 
@@ -71,22 +116,23 @@
     </div>
 {% endmacro %}
 
-{# A bar chart that is also a table: label, count, size, and the bar. #}
-{% macro bars(rows, caption, countLabel = null) %}
+{# A bar chart that is also a table: label, count, size, and the bar. A row's `tone` colours its bar;
+   with `palette`, rows without one take the next colour of a series. #}
+{% macro bars(rows, caption, countLabel = null, palette = false) %}
     {% if rows|length %}
         {% set widths = amBarWidths(rows|map(r => r.bytes)) %}
-        <table class="am-bars">
+        <table class="am-bars{{ palette ? ' is-palette' }}">
             <caption class="visually-hidden">{{ caption }}</caption>
             <thead class="visually-hidden">
                 <tr><th scope="col">{{ 'Name'|t('asset-monitor') }}</th><th scope="col">{{ countLabel ?? 'Assets'|t('asset-monitor') }}</th><th scope="col">{{ 'Size'|t('asset-monitor') }}</th><th scope="col">{{ 'Share'|t('asset-monitor') }}</th></tr>
             </thead>
             <tbody>
                 {% for row in rows %}
-                    <tr>
+                    <tr{% if row.tone ?? false %} class="am-tone-{{ row.tone }}"{% endif %}>
                         <th scope="row">{{ row.label }}</th>
                         <td class="am-num">{{ row.count is same as('') ? '' : row.count|number }}</td>
-                        <td class="am-num">{{ amSize(row.bytes) }}</td>
-                        <td class="am-bar-cell"><div class="am-bar" style="width: {{ widths[loop.index0] }}%"></div></td>
+                        <td class="am-num am-strong">{{ amSize(row.bytes) }}</td>
+                        <td class="am-bar-cell"><div class="am-track"><div class="am-bar" style="width: {{ widths[loop.index0] }}%"></div></div></td>
                     </tr>
                 {% endfor %}
             </tbody>
@@ -100,9 +146,11 @@
 {% macro line(points, caption, format = 'bytes') %}
     {% if points|length > 1 %}
         {% set values = points|map(p => p.value) %}
+        {% set linePoints = amLinePoints(values, 600, 160) %}
         <svg class="am-chart" viewBox="0 0 600 160" role="img" aria-label="{{ caption }}" preserveAspectRatio="none">
             <line class="am-axis" x1="0" y1="152" x2="600" y2="152"></line>
-            <polyline points="{{ amLinePoints(values, 600, 160) }}"></polyline>
+            <polygon class="am-area" points="8,152 {{ linePoints }} 592,152"></polygon>
+            <polyline points="{{ linePoints }}" vector-effect="non-scaling-stroke"></polyline>
         </svg>
         <p class="am-muted smalltext">
             {{ points|first.label }}: {{ format == 'bytes' ? amSize(points|first.value) : points|first.value|number }}
